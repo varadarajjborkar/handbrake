@@ -307,6 +307,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
+      '@handbrake/fixture':
+        specifier: workspace:*
+        version: link:../../apps/fixture
       '@playwright/test':
         specifier: ^1.49.1
         version: 1.62.1

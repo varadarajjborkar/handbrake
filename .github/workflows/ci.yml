@@ -75,7 +75,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      # Installed for the agent's `playwright` package specifically: the suite
+      # drives the browser through `@handbrake/agent`, and installing for the
+      # root `@playwright/test` can fetch a different build.
+      - run: pnpm --filter @handbrake/agent exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
