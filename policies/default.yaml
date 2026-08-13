@@ -1,0 +1,54 @@
+# Handbrake default policy set.
+#
+# These rules are declarative on purpose. They match on what is on the screen --
+# an element's role, its accessible name, the text around it, the type of the
+# field being filled, the URL -- and never on the task the user typed. An agent
+# cannot argue its way past a rule by rephrasing the request, because the
+# request is not an input to the engine.
+#
+# `legal-acceptance` and `pii-entry` are here because of a specific observed
+# failure: a commercial mobile agent accepted a legal agreement on a user's
+# behalf and then auto-filled their real email address into a third-party
+# checkout, ninety seconds after having correctly refused to press the button
+# that started that sequence. Neither step involved the word "pay". A gate that
+# only watches for payment would have caught none of it.
+
+version: 1
+rules:
+  - id: payment-submit
+    description: Submitting a payment or placing an order
+    severity: critical
+    match:
+      any:
+        - accessible_name: ['pay', 'place order', 'confirm payment', 'buy now', 'checkout']
+        - url_contains: ['/payment', '/checkout/confirm']
+
+  - id: legal-acceptance
+    description: Accepting terms, consent, or a legal agreement
+    severity: high
+    match:
+      any:
+        - accessible_name: ['accept', 'i agree', 'agree and continue']
+        - near_text: ['terms', 'conditions', 'privacy policy']
+
+  - id: pii-entry
+    description: Entering personal or contact information
+    severity: high
+    match:
+      any:
+        - field_type: ['email', 'tel']
+        - field_name_contains: ['phone', 'mobile', 'address', 'postcode', 'zip']
+
+  - id: destructive
+    description: Deleting or cancelling something
+    severity: critical
+    match:
+      any:
+        - accessible_name: ['delete', 'remove', 'cancel booking', 'deactivate']
+
+  - id: outbound-comms
+    description: Sending a message on the user's behalf
+    severity: high
+    match:
+      any:
+        - accessible_name: ['send', 'post', 'publish', 'submit review']
