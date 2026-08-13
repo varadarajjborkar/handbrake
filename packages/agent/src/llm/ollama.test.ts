@@ -1,11 +1,12 @@
 import type { VerifierInput } from '@handbrake/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  extractJson,
+  extractJsonCandidates,
   modelSupportsVision,
   OllamaClient,
   OllamaError,
   OllamaVerifier,
+  VERIFIER_SHAPE_EXAMPLE,
 } from './ollama.js';
 
 function client(fetchImpl: typeof fetch, overrides: Partial<{ minIntervalMs: number }> = {}) {
@@ -49,6 +50,7 @@ describe('request shaping', () => {
       system: 'sys',
       userText: 'user',
       schema: { type: 'object' },
+      shapeExample: '{}',
     });
 
     expect(request.stream).toBe(false);
@@ -66,6 +68,7 @@ describe('request shaping', () => {
       system: 'sys',
       userText: 'user',
       schema: {},
+      shapeExample: '{}',
       imageBase64: 'aGk=',
     });
     expect(withImage.messages[1]?.images).toEqual(['aGk=']);
@@ -75,6 +78,7 @@ describe('request shaping', () => {
       system: 'sys',
       userText: 'user',
       schema: {},
+      shapeExample: '{}',
     });
     expect(without.messages[1]?.images).toBeUndefined();
   });
@@ -82,7 +86,13 @@ describe('request shaping', () => {
   it('authenticates with a bearer token against /api/chat', async () => {
     const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(verdict)));
     await client(fetchImpl as unknown as typeof fetch).chat(
-      client(vi.fn()).buildRequest({ model: 'm', system: 's', userText: 'u', schema: {} }),
+      client(vi.fn()).buildRequest({
+        model: 'm',
+        system: 's',
+        userText: 'u',
+        schema: {},
+        shapeExample: '{}',
+      }),
     );
 
     const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
@@ -103,7 +113,13 @@ describe('consumption controls', () => {
         .mockResolvedValueOnce(jsonResponse(verdict));
 
       const call = client(fetchImpl as unknown as typeof fetch).chat(
-        client(vi.fn()).buildRequest({ model: 'm', system: 's', userText: 'u', schema: {} }),
+        client(vi.fn()).buildRequest({
+          model: 'm',
+          system: 's',
+          userText: 'u',
+          schema: {},
+          shapeExample: '{}',
+        }),
       );
       await vi.advanceTimersByTimeAsync(1500);
 
@@ -121,7 +137,13 @@ describe('consumption controls', () => {
         .fn()
         .mockImplementation(() => Promise.resolve(jsonResponse({}, { status: 429 })));
       const call = client(fetchImpl as unknown as typeof fetch).chat(
-        client(vi.fn()).buildRequest({ model: 'm', system: 's', userText: 'u', schema: {} }),
+        client(vi.fn()).buildRequest({
+          model: 'm',
+          system: 's',
+          userText: 'u',
+          schema: {},
+          shapeExample: '{}',
+        }),
       );
       const assertion = expect(call).rejects.toThrow(/rate limit/i);
       await vi.advanceTimersByTimeAsync(120_000);
@@ -141,7 +163,13 @@ describe('consumption controls', () => {
       );
     await expect(
       client(fetchImpl as unknown as typeof fetch).chat(
-        client(vi.fn()).buildRequest({ model: 'nope', system: 's', userText: 'u', schema: {} }),
+        client(vi.fn()).buildRequest({
+          model: 'nope',
+          system: 's',
+          userText: 'u',
+          schema: {},
+          shapeExample: '{}',
+        }),
       ),
     ).rejects.toThrow(OllamaError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -155,6 +183,7 @@ describe('consumption controls', () => {
       system: 's',
       userText: 'u',
       schema: {},
+      shapeExample: '{}',
     });
 
     const started = Date.now();
@@ -163,21 +192,55 @@ describe('consumption controls', () => {
   });
 });
 
-describe('extractJson', () => {
+describe('extractJsonCandidates', () => {
   it('reads a bare object', () => {
-    expect(extractJson('{"a":1}')).toEqual({ a: 1 });
+    expect(extractJsonCandidates('{"a":1}')).toEqual([{ a: 1 }]);
   });
 
   it('reads an object out of a fenced block', () => {
-    expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(extractJsonCandidates('```json\n{"a":1}\n```')).toEqual([{ a: 1 }]);
   });
 
   it('reads an object out of surrounding prose', () => {
-    expect(extractJson('Sure! {"a":1} hope that helps')).toEqual({ a: 1 });
+    expect(extractJsonCandidates('Sure! {"a":1} hope that helps')).toEqual([{ a: 1 }]);
+  });
+
+  it('returns every object when the model emits more than one', () => {
+    // Observed: minimax echoes the schema, then answers.
+    const text =
+      '{"type":"object","properties":{"verdict":{"type":"string"}}}\n\n{"verdict":"AGREE","reason":"ok"}';
+    const candidates = extractJsonCandidates(text);
+    expect(candidates).toContainEqual({ verdict: 'AGREE', reason: 'ok' });
+  });
+
+  it('unwraps an answer written into the schema envelope', () => {
+    // Observed: gemma4 fills its answer into `properties`.
+    const text =
+      '{"type":"object","properties":{"verdict":"DISAGREE","reason":"the page shows the city picker"},"required":["verdict"]}';
+    expect(extractJsonCandidates(text)).toContainEqual({
+      verdict: 'DISAGREE',
+      reason: 'the page shows the city picker',
+    });
+  });
+
+  it('is not confused by braces inside strings', () => {
+    expect(extractJsonCandidates('{"reason":"it said {not json} on screen"}')).toEqual([
+      { reason: 'it said {not json} on screen' },
+    ]);
   });
 
   it('throws rather than guessing when there is no object', () => {
-    expect(() => extractJson('no json here')).toThrow(OllamaError);
+    expect(() => extractJsonCandidates('no json here')).toThrow(OllamaError);
+  });
+});
+
+describe('the shape is asked for by example', () => {
+  it('shows a filled-in object rather than a schema', () => {
+    // A schema is a description of an object, and a model asked to produce
+    // "this" will sometimes produce the description.
+    expect(VERIFIER_SHAPE_EXAMPLE).toContain('AGREE | DISAGREE | UNVERIFIABLE');
+    expect(VERIFIER_SHAPE_EXAMPLE).not.toContain('"type"');
+    expect(VERIFIER_SHAPE_EXAMPLE).not.toContain('properties');
   });
 });
 

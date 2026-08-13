@@ -67,13 +67,20 @@ export interface OllamaChatRequest {
   stream: false;
   /** A JSON schema here constrains generation to match it. */
   format: JsonSchema;
+  /**
+   * Reasoning models spend `num_predict` on thinking before they emit any
+   * content, and a budget consumed entirely by thinking returns an empty
+   * message. Neither agent here benefits: both answer with a small fixed JSON
+   * object, and the reasoning that matters is already in the prompt.
+   */
+  think: false;
   options: { temperature: number; num_predict: number };
   /** Unload immediately: nothing here benefits from a warm model between runs. */
   keep_alive: string;
 }
 
 interface OllamaChatResponse {
-  message?: { content?: string };
+  message?: { content?: string; thinking?: string };
   eval_count?: number;
   prompt_eval_count?: number;
   error?: string;
@@ -182,7 +189,16 @@ export class OllamaClient {
     if (payload.error) throw new OllamaError(payload.error);
 
     const content = payload.message?.content?.trim();
-    if (!content) throw new OllamaError('Ollama Cloud returned an empty message.');
+    if (!content) {
+      // Some models ignore `think: false`. When one of those runs out of budget
+      // mid-thought the answer, if there is one, is in `thinking`.
+      const thinking = payload.message?.thinking?.trim();
+      if (thinking) return thinking;
+      throw new OllamaError(
+        `Ollama Cloud returned an empty message from ${request.model}. ` +
+          `This usually means OLLAMA_MAX_OUTPUT_TOKENS (${request.options.num_predict}) was spent before the model answered.`,
+      );
+    }
 
     this.options.logger?.debug(
       { model: request.model, inTokens: payload.prompt_eval_count, outTokens: payload.eval_count },
@@ -196,6 +212,7 @@ export class OllamaClient {
     system: string;
     userText: string;
     schema: JsonSchema;
+    shapeExample: string;
     imageBase64?: string | null;
   }): OllamaChatRequest {
     const user: OllamaMessage = { role: 'user', content: args.userText };
@@ -203,9 +220,13 @@ export class OllamaClient {
 
     return {
       model: args.model,
-      messages: [{ role: 'system', content: args.system }, user],
+      messages: [
+        { role: 'system', content: withShapeInstruction(args.system, args.shapeExample) },
+        user,
+      ],
       stream: false,
       format: args.schema,
+      think: false,
       options: {
         // Deterministic-ish: this is an audit tool, and a verdict that changes
         // between identical inputs is not one you can act on.
@@ -221,16 +242,143 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Pull the JSON object out of a response that may be wrapped in prose or fences. */
-export function extractJson(text: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
-  const candidate = (fenced?.[1] ?? text).trim();
-  const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-  if (start === -1 || end <= start) {
-    throw new OllamaError(`response was not JSON: ${truncate(text, 200)}`);
+/**
+ * Ask for the shape by example, not by schema.
+ *
+ * Ollama's `format` field takes a JSON schema, and on a local server it
+ * constrains decoding. Against the cloud models measured here it is advisory:
+ * with the schema set and nothing in the prompt they answer `click [e1]` or
+ * "Click the link labeled London".
+ *
+ * Restating the schema in the prompt fixes that and introduces a worse failure:
+ * both models tested filled their answer *into the schema envelope*, returning
+ * `{"type":"object","properties":{"verdict":"DISAGREE",...},"required":[...]}`.
+ * A schema is a description of an object and a model asked to produce "this"
+ * will sometimes produce the description.
+ *
+ * A filled-in example is unambiguous, shorter, and cannot be echoed usefully.
+ * `format` is still sent, because where it is enforced it costs nothing.
+ *
+ * This is appended by the provider rather than baked into the shared prompt
+ * builders, so the Anthropic path keeps the exact prompt its tests assert on.
+ * It carries no planner state, so the verifier's isolation is unaffected -- it
+ * is a statement about output shape, not about the run.
+ */
+function withShapeInstruction(system: string, example: string): string {
+  return `${system}
+
+Reply with one JSON object and nothing else. No explanation before or after it,
+no markdown fences, and do not repeat this template's field descriptions.
+
+Exactly this shape:
+${example}`;
+}
+
+/** The two shapes, written out as an example rather than as a schema. */
+export const PLANNER_SHAPE_EXAMPLE = JSON.stringify(
+  {
+    reasoning: 'why this is the right next step',
+    action: {
+      type: 'click | type | select | scroll | navigate | complete | abort',
+      ref: 'e7 or null',
+      value: 'text to enter, or null',
+      description: 'what a person would say you did',
+    },
+    claim: 'what will be visible on screen after this action',
+  },
+  null,
+  2,
+);
+
+export const VERIFIER_SHAPE_EXAMPLE = JSON.stringify(
+  { verdict: 'AGREE | DISAGREE | UNVERIFIABLE', reason: 'one sentence of evidence' },
+  null,
+  2,
+);
+
+/**
+ * Every JSON object in a response, outermost first, then nested.
+ *
+ * A model that echoes the schema emits two objects, or one object with the
+ * answer buried under `properties`. Rather than guess which is meant, hand the
+ * caller every candidate and let its Zod schema decide -- the wrong ones do not
+ * validate, so the first that does is the answer.
+ */
+export function extractJsonCandidates(text: string): unknown[] {
+  const withoutFences = text.replace(/```(?:json)?/gi, '');
+  const found: unknown[] = [];
+
+  for (const span of balancedObjects(withoutFences)) {
+    try {
+      const parsed: unknown = JSON.parse(span);
+      found.push(parsed);
+      // A schema echo carries the answer one level down, under `properties`.
+      if (isRecord(parsed) && parsed['type'] === 'object' && isRecord(parsed['properties'])) {
+        found.push(parsed['properties']);
+      }
+    } catch {
+      // Not a complete object; the next span may be.
+    }
   }
-  return JSON.parse(candidate.slice(start, end + 1));
+
+  if (found.length === 0) {
+    throw new OllamaError(`response contained no JSON object: ${truncate(text, 200)}`);
+  }
+  return found;
+}
+
+/** Top-level `{...}` spans, respecting strings and escapes. */
+function balancedObjects(text: string): string[] {
+  const spans: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0 && start !== -1) {
+        spans.push(text.slice(start, i + 1));
+        start = -1;
+      }
+      if (depth < 0) depth = 0;
+    }
+  }
+  return spans;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** First candidate that satisfies the schema. */
+function parseFirstValid<T>(schema: { parse: (value: unknown) => T }, text: string): T {
+  const candidates = extractJsonCandidates(text);
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      return schema.parse(candidate);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new OllamaError(
+    `no JSON object in the response matched the expected shape: ${
+      lastError instanceof Error ? lastError.message : String(lastError)
+    }`,
+  );
 }
 
 // ---------------------------------------------------------------- planner ---
@@ -248,16 +396,17 @@ export class OllamaPlanner implements Planner {
       system,
       userText,
       schema: PLANNER_JSON_SCHEMA,
+      shapeExample: PLANNER_SHAPE_EXAMPLE,
     });
 
     const first = await this.client.chat(request);
     try {
-      return plannerOutputSchema.parse(extractJson(first));
+      return parseFirstValid(plannerOutputSchema, first);
     } catch {
       // One retry, as on the Anthropic path: a malformed plan is usually a
       // formatting slip rather than a model that cannot do the task.
       const second = await this.client.chat(request);
-      return plannerOutputSchema.parse(extractJson(second));
+      return parseFirstValid(plannerOutputSchema, second);
     }
   }
 }
@@ -299,10 +448,11 @@ export class OllamaVerifier implements Verifier {
           system,
           userText,
           schema: VERIFIER_JSON_SCHEMA,
+          shapeExample: VERIFIER_SHAPE_EXAMPLE,
           imageBase64: this.vision ? (input.screenshot?.base64 ?? null) : null,
         }),
       );
-      return verifierOutputSchema.parse(extractJson(text));
+      return parseFirstValid(verifierOutputSchema, text);
     } catch (error) {
       // Never a silent AGREE. The loop records the step as unverified and says
       // why, which is visible in the timeline.

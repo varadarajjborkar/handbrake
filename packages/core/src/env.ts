@@ -71,8 +71,8 @@ export const llmEnvSchema = z
      * The verifier does, so its default is a vision model -- see ollama.ts,
      * which refuses to quietly drop the screenshot.
      */
-    OLLAMA_PLANNER_MODEL: z.string().default('gpt-oss:120b-cloud'),
-    OLLAMA_VERIFIER_MODEL: z.string().default('qwen3.5:cloud'),
+    OLLAMA_PLANNER_MODEL: z.string().default('minimax-m3:cloud'),
+    OLLAMA_VERIFIER_MODEL: z.string().default('gemma4:cloud'),
     /**
      * Consumption controls. Ollama Cloud meters by session and by week, and a
      * run makes two calls per step, so a wedged loop is a quota event rather
@@ -80,7 +80,7 @@ export const llmEnvSchema = z
      * single response.
      */
     OLLAMA_MIN_INTERVAL_MS: z.coerce.number().int().nonnegative().default(600),
-    OLLAMA_MAX_OUTPUT_TOKENS: positiveInt.default(700),
+    OLLAMA_MAX_OUTPUT_TOKENS: positiveInt.default(1200),
     OLLAMA_MAX_RETRIES: z.coerce.number().int().nonnegative().max(5).default(3),
   })
   .superRefine((env, ctx) => {

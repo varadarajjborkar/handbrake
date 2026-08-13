@@ -96,7 +96,7 @@ flowchart TB
     LOOP --> EXEC
     EXEC --> TARGET
     LOOP -->|"claim + page only"| VER
-    VER -->|"AGREE / DISAGREE"| LOOP
+    VER -->|"AGREE / DISAGREE / UNVERIFIABLE"| LOOP
 
     LOOP -->|"events"| PG
     LOOP -->|"screenshots"| S3
@@ -129,8 +129,8 @@ docker compose up
 
 That builds and starts Postgres, Redis, MinIO, the fixture site, the API, the
 worker and the web app, applies migrations, and seeds three real demo runs. No
-API key is needed — the default `LLM_PROVIDER=scripted` uses a deterministic
-offline planner and verifier.
+API key is needed: with none set, the deterministic offline planner and verifier
+are used.
 
 | | |
 |---|---|
@@ -156,18 +156,31 @@ another is worse than refusing to start.
 | | Planner | Verifier |
 |---|---|---|
 | `anthropic` | `PLANNER_MODEL` (default `claude-opus-5`) | `VERIFIER_MODEL` (default `claude-opus-5`) |
-| `ollama` | `OLLAMA_PLANNER_MODEL` (default `gpt-oss:120b-cloud`) | `OLLAMA_VERIFIER_MODEL` (default `qwen3.5:cloud`) |
+| `ollama` | `OLLAMA_PLANNER_MODEL` (default `minimax-m3:cloud`) | `OLLAMA_VERIFIER_MODEL` (default `gemma4:cloud`) |
 
 **The verifier needs to see.** It is the only component given a screenshot, and
 about half the Ollama Cloud catalogue is text-only. Pointing it at a text-only
 model degrades the check to the accessibility tree and page text — still a real
 check, but a weaker one, and Handbrake says so at startup rather than quietly
-dropping the image. Vision-capable cloud families: `qwen3.5`, `kimi-k3`,
-`kimi-k2`, `gemma4`, `minimax-m3`, `mistral-large`.
+dropping the image. Vision-capable cloud families: `gemma4`, `minimax-m3`,
+`qwen3.5`, `kimi-k3`, `kimi-k2`, `mistral-large`. Note that several of these
+need a paid Ollama plan; the defaults above are ones that work on a free key.
 
 Ollama Cloud meters usage by session and by week, and a run makes two calls per
 step, so `OLLAMA_MIN_INTERVAL_MS` spaces requests, `OLLAMA_MAX_OUTPUT_TOKENS`
 bounds a response, and 429s are retried against the server's own `Retry-After`.
+Reasoning is turned off (`think: false`) because both agents answer with a small
+fixed JSON object and thinking is billed against the same budget — measured on a
+trivial reply: 6 output tokens from `gemma4`, 120 from `gpt-oss:120b`.
+
+Two things about these models are worth knowing, both found by measurement:
+`format` with a JSON schema is **advisory** on the cloud models (asked for a
+planner action with only the schema set, they answer `click [e1]`), and asked
+for the schema in the prompt they will fill their answer *into the schema
+envelope*. So the shape is requested as a filled-in example, and every JSON
+object in the response is offered to Zod until one validates. A run against
+`minimax-m3` + `gemma4` completes the booking flow and the verifier reads the
+screenshot correctly.
 
 ### The demo, in one command
 

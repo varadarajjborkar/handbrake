@@ -68,7 +68,7 @@ describe('llmEnvSchema validation', () => {
 
   it('defaults the Ollama verifier to a model that can see the screenshot', () => {
     const env = llmEnvSchema.parse({});
-    expect(env.OLLAMA_VERIFIER_MODEL).toContain('qwen3.5');
+    expect(env.OLLAMA_VERIFIER_MODEL).toContain('gemma4');
     expect(env.OLLAMA_HOST).toBe('https://ollama.com');
   });
 
