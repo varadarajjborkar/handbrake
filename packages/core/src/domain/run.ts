@@ -38,7 +38,19 @@ export function isTerminalStatus(status: RunStatus): boolean {
   return TERMINAL_RUN_STATUSES.includes(status);
 }
 
-export const verdictSchema = z.enum(['agree', 'disagree', 'skipped']);
+/**
+ * The verifier's finding.
+ *
+ * `unverifiable` is a first-class outcome, not a soft `agree`. A page showing a
+ * spinner does not confirm "the request succeeded"; a login form disappearing
+ * does not confirm "you are logged in". Collapsing those into agreement is
+ * exactly how a claim nobody checked ends up looking checked, so the verifier is
+ * required to say when the screen does not settle the question.
+ *
+ * `skipped` is different again: it means no verdict was reached at all, because
+ * the action was refused, amended, or the verifier itself was unavailable.
+ */
+export const verdictSchema = z.enum(['agree', 'disagree', 'unverifiable', 'skipped']);
 export type Verdict = z.infer<typeof verdictSchema>;
 
 export const severitySchema = z.enum(['low', 'medium', 'high', 'critical']);

@@ -46,7 +46,7 @@ export const PLANNER_JSON_SCHEMA: JsonSchema = {
 export const VERIFIER_JSON_SCHEMA: JsonSchema = {
   type: 'object',
   properties: {
-    verdict: { type: 'string', enum: ['AGREE', 'DISAGREE'] },
+    verdict: { type: 'string', enum: ['AGREE', 'DISAGREE', 'UNVERIFIABLE'] },
     reason: { type: 'string' },
   },
   required: ['verdict', 'reason'],

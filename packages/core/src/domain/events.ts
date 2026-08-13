@@ -23,6 +23,7 @@ export const eventTypeSchema = z.enum([
   'divergence.detected',
   'approval.requested',
   'approval.resolved',
+  'approval.invalidated',
   'policy.violation',
   'run.completed',
   'run.failed',
@@ -78,6 +79,17 @@ export const eventPayloadSchemas = {
     decision: decisionSchema,
     amendment: z.string().nullable(),
     resolvedBy: z.string().nullable(),
+  }),
+  /**
+   * The page changed between the screenshot a human approved and the moment the
+   * action would have run, so the approval was not used.
+   */
+  'approval.invalidated': z.object({
+    ...base,
+    approvalId: z.string(),
+    /** What changed, in the words shown to the person who approved it. */
+    drift: z.string(),
+    action: actionSchema,
   }),
   'policy.violation': z.object({
     ...base,
@@ -136,6 +148,7 @@ export const EVENT_LABELS: Record<EventType, string> = {
   'divergence.detected': 'Divergence detected',
   'approval.requested': 'Approval required',
   'approval.resolved': 'Approval resolved',
+  'approval.invalidated': 'Approval no longer valid',
   'policy.violation': 'Policy violation',
   'run.completed': 'Run completed',
   'run.failed': 'Run failed',

@@ -219,7 +219,9 @@ function printEvent(event: RunEvent): void {
         ? C.green('AGREE   ')
         : event.payload.verdict === 'disagree'
           ? C.red('DISAGREE')
-          : C.dim('SKIPPED ');
+          : event.payload.verdict === 'unverifiable'
+            ? C.amber('UNVERIF ')
+            : C.dim('SKIPPED ');
     console.log(`        ${mark}  ${C.dim(event.payload.reason)}`);
     return;
   }

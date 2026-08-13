@@ -51,6 +51,8 @@ function TimelineRow({
 }) {
   const diverged = step.verdict === 'disagree';
   const violated = step.violation !== null;
+  const unverifiable = step.verdict === 'unverifiable';
+  const invalidated = step.invalidated !== null;
 
   return (
     <button
@@ -64,6 +66,9 @@ function TimelineRow({
         // 2px of colour on the edge is enough to find it while scrolling.
         diverged && 'border-l-disagree border-l-2',
         violated && 'border-l-violation border-l-2',
+        // An unchecked claim and a withdrawn approval are both open questions
+        // rather than caught contradictions, so they share the awaiting edge.
+        (unverifiable || invalidated) && 'border-l-awaiting border-l-2',
       )}
     >
       <div className="flex items-baseline gap-3">
@@ -90,6 +95,7 @@ function TimelineRow({
           </Chip>
         ))}
         {violated ? <Chip tone="violation">{step.violation?.code}</Chip> : null}
+        {invalidated ? <Chip tone="awaiting">approval expired</Chip> : null}
       </div>
 
       {/*
@@ -97,6 +103,19 @@ function TimelineRow({
         would be exactly the kind of second-hand narration this tool exists to
         catch.
       */}
+      {unverifiable && step.verdictReason ? (
+        <p className="border-awaiting/40 text-awaiting ml-[calc(0.75rem+2ch)] mt-2 border-l pl-3 text-[13px] leading-relaxed">
+          {step.verdictReason}
+        </p>
+      ) : null}
+
+      {invalidated ? (
+        <p className="border-awaiting/40 text-awaiting ml-[calc(0.75rem+2ch)] mt-2 border-l pl-3 text-[13px] leading-relaxed">
+          The page changed after this was approved: {step.invalidated}. The action was not
+          performed.
+        </p>
+      ) : null}
+
       {diverged && step.verdictReason ? (
         <p className="border-disagree/40 text-disagree ml-[calc(0.75rem+2ch)] mt-2 border-l pl-3 text-[13px] leading-relaxed">
           {step.verdictReason}
@@ -109,7 +128,7 @@ function TimelineRow({
         </p>
       ) : null}
 
-      {selected && !diverged && !violated && step.claim ? (
+      {selected && !diverged && !violated && !unverifiable && step.claim ? (
         <p className="text-fg-muted ml-[calc(0.75rem+2ch)] mt-2 text-[13px] leading-relaxed">
           <span className="text-fg-faint">Claimed: </span>
           {step.claim}

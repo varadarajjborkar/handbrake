@@ -14,12 +14,20 @@ export const plannerOutputSchema = z.object({
 export type PlannerOutput = z.infer<typeof plannerOutputSchema>;
 
 /**
- * The Verifier's entire vocabulary. Two words and a sentence -- there is
- * deliberately no confidence score, because a score invites a threshold and a
- * threshold invites tuning the gate until it stops firing.
+ * The Verifier's entire vocabulary: three words and a sentence.
+ *
+ * There is deliberately no confidence score, because a score invites a
+ * threshold and a threshold invites tuning the gate until it stops firing. The
+ * third verdict does the work a score would have been asked to do, without the
+ * dial: `UNVERIFIABLE` means the screen does not settle the question either way.
+ *
+ * That verdict exists because the alternative is worse. Given only AGREE and
+ * DISAGREE, a verifier looking at a loading spinner has to call "the payment
+ * went through" agreed -- and "not contradicted" quietly becomes "verified",
+ * which is the failure this whole component exists to prevent.
  */
 export const verifierOutputSchema = z.object({
-  verdict: z.enum(['AGREE', 'DISAGREE']),
+  verdict: z.enum(['AGREE', 'DISAGREE', 'UNVERIFIABLE']),
   reason: z.string().min(1),
 });
 export type VerifierOutput = z.infer<typeof verifierOutputSchema>;
@@ -44,7 +52,7 @@ export interface PlannerHistoryEntry {
   index: number;
   description: string;
   claim: string;
-  verdict: 'agree' | 'disagree' | 'skipped';
+  verdict: 'agree' | 'disagree' | 'unverifiable' | 'skipped';
   verdictReason: string | null;
 }
 

@@ -59,12 +59,18 @@ export const RUN_STATUS_TONES: Record<RunStatus, Tone> = {
 export const VERDICT_LABELS: Record<Verdict, string> = {
   agree: 'AGREE',
   disagree: 'DISAGREE',
-  skipped: 'UNVERIFIED',
+  // The screen did not settle the claim. Distinct from `skipped`, which means
+  // no check happened at all.
+  unverifiable: 'UNVERIFIABLE',
+  skipped: 'NOT CHECKED',
 };
 
 export const VERDICT_TONES: Record<Verdict, Tone> = {
   agree: 'agree',
   disagree: 'disagree',
+  // Deliberately the awaiting colour rather than the disagree one: an
+  // unverifiable claim is an open question, not a caught contradiction.
+  unverifiable: 'awaiting',
   skipped: 'neutral',
 };
 

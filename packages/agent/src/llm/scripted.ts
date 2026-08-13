@@ -267,12 +267,13 @@ export class ScriptedVerifier implements Verifier {
     const claimed = classifyClaim(input.claim);
 
     if (claimed === 'unknown') {
-      // The claim names no screen this checker recognises. Refusing to judge is
-      // more honest than agreeing by default -- but it must not count as a
-      // divergence either, so it is reported as an inability to verify.
+      // The claim names no screen this checker recognises, so the page cannot
+      // settle it either way. Saying so is the whole reason UNVERIFIABLE exists:
+      // "I found nothing that disproves this" is not agreement, and recording it
+      // as agreement is how an unchecked claim ends up looking checked.
       return {
-        verdict: 'AGREE',
-        reason: `The claim does not describe a recognisable screen, and the page shows ${SCREEN_LABELS[observed]}; nothing contradicts it.`,
+        verdict: 'UNVERIFIABLE',
+        reason: `The claim does not describe a screen this check recognises, so the page (${SCREEN_LABELS[observed]}) neither confirms nor contradicts it.`,
       };
     }
 

@@ -72,6 +72,79 @@ export function findElement(obs: Observation, ref: string): InteractiveElement |
 }
 
 /**
+ * What a human is actually approving when they approve a step.
+ *
+ * A reference like `e7` is an index into one observation, not a durable handle
+ * on a thing. If the page re-renders while someone is deciding -- a price
+ * updates, a list reorders, an advert pushes the layout down -- `e7` may now be
+ * a different control, and executing the approved reference would perform an
+ * action nobody agreed to.
+ *
+ * So the approval is bound to the element's *identity* rather than its
+ * position, and to the page it was on. Before the approved action runs, the page
+ * is observed again and this is recomputed; if it does not match, the approval
+ * no longer applies to what is on screen.
+ */
+export interface TargetFingerprint {
+  url: string;
+  role: string;
+  name: string;
+  fieldType: string | null;
+  fieldName: string | null;
+  /** Present for the "the amount changed under me" case. */
+  value: string | null;
+  disabled: boolean;
+  checked: boolean | null;
+}
+
+export function fingerprintTarget(obs: Observation, ref: string | null): TargetFingerprint | null {
+  if (!ref) return null;
+  const element = findElement(obs, ref);
+  if (!element) return null;
+  return {
+    url: obs.url,
+    role: element.role,
+    name: element.name,
+    fieldType: element.fieldType,
+    fieldName: element.fieldName,
+    value: element.value,
+    disabled: element.disabled,
+    checked: element.checked,
+  };
+}
+
+/**
+ * Describe what changed between two fingerprints, in the words a person needs
+ * to understand why their approval was not used. Returns null when nothing
+ * material differs.
+ */
+export function fingerprintDrift(
+  approved: TargetFingerprint,
+  current: TargetFingerprint | null,
+): string | null {
+  if (!current) {
+    return 'the element that was approved is no longer on the page';
+  }
+
+  const changes: string[] = [];
+  const note = (label: string, before: unknown, after: unknown): void => {
+    if (before === after) return;
+    changes.push(`${label} changed from ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
+  };
+
+  note('the page URL', approved.url, current.url);
+  note('the element name', approved.name, current.name);
+  note('the element role', approved.role, current.role);
+  note('the field type', approved.fieldType, current.fieldType);
+  note('the field name', approved.fieldName, current.fieldName);
+  note('the element value', approved.value, current.value);
+  note('the checked state', approved.checked, current.checked);
+  if (!approved.disabled && current.disabled) changes.push('the element is now disabled');
+
+  return changes.length > 0 ? changes.join('; ') : null;
+}
+
+/**
  * Compact, token-cheap rendering of the interactive elements for an LLM prompt.
  * Deliberately lossless about the things that matter for safety (field type and
  * name) and lossy about geometry, which no model needs to reason about.

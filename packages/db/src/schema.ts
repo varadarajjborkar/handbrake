@@ -29,7 +29,11 @@ export const runStatusEnum = pgEnum('run_status', [
   'aborted',
   'rejected',
 ]);
-export const verdictEnum = pgEnum('verdict', ['agree', 'disagree', 'skipped']);
+// `unverifiable` is a verdict the verifier reached: the screen does not settle
+// the claim. `skipped` means no verdict was reached at all -- refused, amended,
+// or the verifier was unavailable. Collapsing the two would lose the difference
+// between "nobody checked" and "checking did not answer it".
+export const verdictEnum = pgEnum('verdict', ['agree', 'disagree', 'unverifiable', 'skipped']);
 export const decisionEnum = pgEnum('decision', ['approved', 'rejected', 'amended']);
 
 export const runs = pgTable(

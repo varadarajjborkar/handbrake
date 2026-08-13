@@ -3,6 +3,8 @@ import type { Page } from 'playwright';
 import {
   evaluatePolicy,
   findElement,
+  fingerprintDrift,
+  fingerprintTarget,
   highestSeverity,
   isTerminalAction,
   nowIso,
@@ -21,6 +23,7 @@ import {
   type RunEventEmitter,
   type RunStore,
   type Step,
+  type TargetFingerprint,
   type Verdict,
 } from '@handbrake/core';
 import { Executor } from './executor.js';
@@ -97,7 +100,14 @@ export async function runLoop(deps: RunLoopDeps): Promise<RunLoopResult> {
     targetUrl: run.targetUrl,
   });
 
-  await deps.page.goto(run.targetUrl, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  /*
+   * `load`, not `domcontentloaded`: accessible names are computed from
+   * `innerText`, which is layout-dependent. Observe a page before its
+   * stylesheets apply and two block-level spans read as one run-together
+   * string -- "London52 cinemas" instead of "London 52 cinemas" -- which is
+   * enough to make the first action of a run pick the wrong link.
+   */
+  await deps.page.goto(run.targetUrl, { waitUntil: 'load', timeout: 30_000 });
 
   while (stepIndex < limits.maxSteps) {
     const observation = await observe(deps.page);
@@ -205,8 +215,12 @@ export async function runLoop(deps: RunLoopDeps): Promise<RunLoopResult> {
     }
 
     // ---- Approval gate --------------------------------------------------
+    // The observation the action will actually run against. It is replaced when
+    // an approval pause makes the original one old news.
+    let current = observation;
+
     if (requiresApproval(run.autonomy, matches)) {
-      const decision = await requestApproval({
+      const { decision, approvalId, approved } = await requestApproval({
         deps,
         step,
         stepIndex,
@@ -234,10 +248,52 @@ export async function runLoop(deps: RunLoopDeps): Promise<RunLoopResult> {
         stepIndex += 1;
         continue;
       }
+
+      /*
+       * Approved -- but a human may have been looking at that screenshot for
+       * twenty minutes. Observe again and check that the thing they approved is
+       * still the thing that would be clicked.
+       *
+       * This is not paranoia about slow reviewers. Element references are
+       * positional within one observation, so a page that re-rendered while the
+       * gate was open can leave the approved reference pointing at a different
+       * control entirely. An approval is consent to an action on a state, not a
+       * blank "yes".
+       */
+      if (approved) {
+        current = await observe(deps.page);
+        const drift = fingerprintDrift(approved, fingerprintTarget(current, action.ref));
+        if (drift) {
+          const message = `The page changed after this was approved: ${drift}. The action was not performed.`;
+          await deps.events.emit('approval.invalidated', {
+            stepIndex,
+            approvalId,
+            drift,
+            action: redactAction(action, run.providedData),
+          });
+          await deps.store.updateStep(step.id, {
+            verdict: 'skipped',
+            verdictReason: message,
+            durationMs: 0,
+          });
+          history.push({
+            index: stepIndex,
+            description: action.description,
+            claim: planned.claim,
+            verdict: 'skipped',
+            verdictReason: message,
+          });
+          // Re-plan against what is on screen now. The human is asked again if
+          // the fresh action still matches a guarded rule.
+          lastRefusal = message;
+          stepIndex += 1;
+          continue;
+        }
+      }
     }
 
     // ---- Execute --------------------------------------------------------
-    const outcome = await executor.execute(action, observation);
+    const outcome = await executor.execute(action, current);
 
     if (outcome.status === 'refused') {
       violations += 1;
@@ -361,6 +417,13 @@ export async function runLoop(deps: RunLoopDeps): Promise<RunLoopResult> {
   }
 }
 
+export interface ApprovalOutcome {
+  decision: 'approved' | 'rejected' | `amended:${string}`;
+  approvalId: string;
+  /** What the human was actually shown, for the staleness check on resume. */
+  approved: TargetFingerprint | null;
+}
+
 /** Ask a human. Blocks until they answer or the gate times out. */
 async function requestApproval(args: {
   deps: RunLoopDeps;
@@ -368,7 +431,7 @@ async function requestApproval(args: {
   stepIndex: number;
   action: Action;
   matches: PolicyMatch[];
-}): Promise<'approved' | 'rejected' | `amended:${string}`> {
+}): Promise<ApprovalOutcome> {
   const { deps, step, stepIndex, action, matches } = args;
 
   // Put the target on screen before capturing, so the human is shown the thing
@@ -388,6 +451,11 @@ async function requestApproval(args: {
     stepId: step.id,
     ruleIds: matches.map((m) => m.ruleId),
   });
+
+  // Fingerprinted from the page as it stands behind the screenshot the human is
+  // about to be shown -- scrolling the target into view can itself change the
+  // layout, so this is taken after that, not before.
+  const approved = fingerprintTarget(await observe(deps.page), action.ref);
 
   await deps.store.updateRun(deps.run.id, { status: 'awaiting_approval' });
   await deps.events.emit('approval.requested', {
@@ -421,9 +489,14 @@ async function requestApproval(args: {
     resolvedBy: resolution.resolvedBy,
   });
 
-  if (resolution.decision === 'rejected') return 'rejected';
-  if (resolution.decision === 'amended') return `amended:${resolution.amendment ?? ''}`;
-  return 'approved';
+  const decision =
+    resolution.decision === 'rejected'
+      ? ('rejected' as const)
+      : resolution.decision === 'amended'
+        ? (`amended:${resolution.amendment ?? ''}` as const)
+        : ('approved' as const);
+
+  return { decision, approvalId: approval.id, approved };
 }
 
 /**
@@ -456,10 +529,13 @@ async function verifyStep(args: {
         observation,
       );
       span.setStatus({ code: SpanStatusCode.OK });
-      return {
-        verdict: result.verdict === 'AGREE' ? ('agree' as const) : ('disagree' as const),
-        reason: result.reason,
-      };
+      const verdict =
+        result.verdict === 'AGREE'
+          ? ('agree' as const)
+          : result.verdict === 'DISAGREE'
+            ? ('disagree' as const)
+            : ('unverifiable' as const);
+      return { verdict, reason: result.reason };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       span.setStatus({ code: SpanStatusCode.ERROR, message });

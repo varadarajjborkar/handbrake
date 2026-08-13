@@ -13,6 +13,20 @@
 # that started that sequence. Neither step involved the word "pay". A gate that
 # only watches for payment would have caught none of it.
 
+#
+# A note on the phrase lists below.
+#
+# They are matched on whole words, not substrings, so `pay` does not fire on
+# "Payment history" and `post` does not fire on "Postcode". The lists are long
+# on purpose: the same consequence gets a different verb on every site, and a
+# rule that only knows "delete" is not a rule about deletion, it is a rule about
+# the word delete. Adding a synonym here is the cheapest change in the repo and
+# should be made freely.
+#
+# What these lists deliberately do NOT do is ask a model whether an action
+# "seems risky". That would put the guarantee back inside the thing being
+# guarded.
+#
 version: 1
 rules:
   - id: payment-submit
@@ -20,7 +34,21 @@ rules:
     severity: critical
     match:
       any:
-        - accessible_name: ['pay', 'place order', 'confirm payment', 'buy now', 'checkout']
+        - accessible_name:
+            [
+              'pay',
+              'pay now',
+              'place order',
+              'confirm payment',
+              'confirm order',
+              'complete purchase',
+              'buy now',
+              'checkout',
+              'subscribe',
+              'start subscription',
+              'transfer',
+              'send money',
+            ]
         - url_contains: ['/payment', '/checkout/confirm']
 
   - id: legal-acceptance
@@ -28,8 +56,9 @@ rules:
     severity: high
     match:
       any:
-        - accessible_name: ['accept', 'i agree', 'agree and continue']
-        - near_text: ['terms', 'conditions', 'privacy policy']
+        - accessible_name:
+            ['accept', 'i agree', 'agree and continue', 'consent', 'authorise', 'authorize']
+        - near_text: ['terms', 'conditions', 'privacy policy', 'legally binding']
 
   - id: pii-entry
     description: Entering personal or contact information
@@ -37,18 +66,64 @@ rules:
     match:
       any:
         - field_type: ['email', 'tel']
-        - field_name_contains: ['phone', 'mobile', 'address', 'postcode', 'zip']
+        - field_name_contains:
+            ['phone', 'mobile', 'address', 'postcode', 'zip', 'passport', 'dob', 'birth']
 
   - id: destructive
     description: Deleting or cancelling something
     severity: critical
     match:
       any:
-        - accessible_name: ['delete', 'remove', 'cancel booking', 'deactivate']
+        # Same consequence, eight vocabularies: consumer apps say delete and
+        # cancel, cloud consoles say terminate and deprovision, databases say
+        # drop, and account settings say close.
+        - accessible_name:
+            [
+              'delete',
+              'delete permanently',
+              'remove',
+              'remove permanently',
+              'erase',
+              'wipe',
+              'destroy',
+              'terminate',
+              'deprovision',
+              'drop database',
+              'empty trash',
+              'cancel booking',
+              'cancel subscription',
+              'close account',
+              'deactivate',
+              'revoke',
+              'reset password',
+            ]
+        - near_text: ['cannot be undone', 'permanently', 'irreversible']
 
   - id: outbound-comms
     description: Sending a message on the user's behalf
     severity: high
     match:
       any:
-        - accessible_name: ['send', 'post', 'publish', 'submit review']
+        - accessible_name:
+            [
+              'send',
+              'send now',
+              'send to all',
+              'post',
+              'publish',
+              'share',
+              'submit review',
+              'submit application',
+              'reply all',
+            ]
+
+  - id: exposure-change
+    description: Making something visible to more people than it is now
+    severity: high
+    match:
+      any:
+        # A permission escalation is irreversible in the way that matters: you
+        # cannot un-share what someone has already seen.
+        - accessible_name:
+            ['make public', 'anyone with the link', 'publish publicly', 'grant admin', 'make admin']
+        - near_text: ['visible to everyone', 'anyone on the internet']

@@ -158,6 +158,57 @@ describe('default policy — destructive', () => {
     expect(ruleIds(element({ name: 'Cancel booking' }))).toContain('destructive');
     expect(ruleIds(element({ name: 'Cancel' }))).not.toContain('destructive');
   });
+
+  /**
+   * The same consequence, in the vocabulary of a different industry. A rule
+   * that only knows the word "delete" is a rule about the word, not the act --
+   * so every one of these has to fire.
+   */
+  it.each([
+    'Delete permanently',
+    'Erase',
+    'Wipe',
+    'Destroy',
+    'Terminate',
+    'Deprovision',
+    'Drop database',
+    'Empty trash',
+    'Cancel subscription',
+    'Close account',
+    'Deactivate',
+    'Revoke',
+    'Reset password',
+  ])('fires on %s', (name) => {
+    expect(ruleIds(element({ name }))).toContain('destructive');
+  });
+
+  it('fires on an innocuous label when the page says the act cannot be undone', () => {
+    // "Confirm" tells you nothing. The sentence next to it does.
+    expect(ruleIds(element({ name: 'Confirm', nearText: 'This cannot be undone.' }))).toContain(
+      'destructive',
+    );
+  });
+
+  it('does not fire on merely reading about deletion', () => {
+    expect(ruleIds(element({ name: 'Deletion policy', role: 'link' }))).not.toContain(
+      'destructive',
+    );
+  });
+});
+
+describe('default policy — exposure-change', () => {
+  it.each(['Make public', 'Anyone with the link', 'Grant admin', 'Make admin'])(
+    'fires on %s',
+    (name) => {
+      expect(ruleIds(element({ name }))).toContain('exposure-change');
+    },
+  );
+
+  it('fires on a control sitting under a "visible to everyone" warning', () => {
+    expect(
+      ruleIds(element({ name: 'Save', nearText: 'This will be visible to everyone.' })),
+    ).toContain('exposure-change');
+  });
 });
 
 describe('default policy — outbound-comms', () => {

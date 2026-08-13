@@ -166,7 +166,11 @@ export function Replay({ runId }: { runId: string }) {
             <p
               className={cn(
                 'mt-1 text-[13px] leading-relaxed',
-                step.verdict === 'disagree' ? 'text-disagree' : 'text-fg-muted',
+                step.verdict === 'disagree'
+                  ? 'text-disagree'
+                  : step.verdict === 'unverifiable'
+                    ? 'text-awaiting'
+                    : 'text-fg-muted',
               )}
             >
               {step.verdictReason ?? '—'}
@@ -235,7 +239,7 @@ function Scrubber({
               ? 'bg-violation'
               : step.verdict === 'disagree'
                 ? 'bg-disagree'
-                : step.approval
+                : step.verdict === 'unverifiable' || step.approval
                   ? 'bg-awaiting'
                   : // Agreement is the common case, so it stays quiet: the
                     // scrubber's job is to make the one divergent step findable.

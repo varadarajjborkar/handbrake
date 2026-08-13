@@ -36,6 +36,11 @@ export interface TimelineStep {
   /** The verifier's own words. Shown verbatim; never summarised. */
   verdictReason: string | null;
   violation: { code: string; message: string; abortsRun: boolean } | null;
+  /**
+   * Set when the page changed between the screenshot a human approved and the
+   * moment the action would have run, so the approval was not used.
+   */
+  invalidated: string | null;
   approval: StepApproval | null;
 }
 
@@ -88,6 +93,7 @@ export function project(events: RunEvent[]): RunProjection {
       verdict: null,
       verdictReason: null,
       violation: null,
+      invalidated: null,
       approval: null,
     };
     byIndex.set(index, blank);
@@ -135,6 +141,10 @@ export function project(events: RunEvent[]): RunProjection {
         resolvedBy: null,
       };
       pending = { stepIndex: step.index, approval: step.approval };
+    } else if (isEvent(event, 'approval.invalidated')) {
+      const step = stepAt(event.payload.stepIndex);
+      step.invalidated = event.payload.drift;
+      if (pending?.approval.id === event.payload.approvalId) pending = null;
     } else if (isEvent(event, 'approval.resolved')) {
       const step = stepAt(event.payload.stepIndex);
       if (step.approval && step.approval.id === event.payload.approvalId) {

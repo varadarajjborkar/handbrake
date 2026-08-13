@@ -505,3 +505,95 @@ describe('verifier failure is not silently an AGREE', () => {
     expect(h.emitted.some((e) => e.type === 'divergence.detected')).toBe(false);
   });
 });
+
+describe('an approval is consent to an action on a state, not a blank yes', () => {
+  const payButton = fakeObservation({
+    url: 'http://fixture.test/checkout/pay',
+    text: 'Payment. Total £29.00',
+    elements: [fakeElement({ ref: 'e1', name: 'Pay £29.00' })],
+  });
+
+  /** The same screen, but the amount has changed while the human was deciding. */
+  const repricedButton = fakeObservation({
+    url: 'http://fixture.test/checkout/pay',
+    text: 'Payment. Total £129.00',
+    elements: [fakeElement({ ref: 'e1', name: 'Pay £129.00' })],
+  });
+
+  const payThenFinish = () =>
+    new SequencePlanner([
+      click('Tap Pay £29.00', 'The confirmation page is shown'),
+      {
+        reasoning: 'done',
+        action: { type: 'complete', ref: null, value: null, description: 'done' },
+        claim: 'finished',
+      },
+    ]);
+
+  it('performs the approved action when the page has not changed', async () => {
+    const h = harness({
+      planner: payThenFinish(),
+      verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
+      observations: [payButton],
+    });
+
+    await h.exec();
+
+    expect(h.emitted.some((e) => e.type === 'approval.invalidated')).toBe(false);
+    expect(h.page.actions.filter((a) => a.startsWith('click'))).toHaveLength(1);
+  });
+
+  it('refuses to perform an approved action once the target has changed under it', async () => {
+    const h = harness({
+      planner: payThenFinish(),
+      verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
+      // observe() order: plan, fingerprint at the gate, re-check after approval.
+      observations: [payButton, payButton, repricedButton],
+    });
+
+    const result = await h.exec();
+
+    const invalidated = h.emitted.find((e) => e.type === 'approval.invalidated');
+    expect(invalidated, 'the stale approval must be reported').toBeDefined();
+    expect((invalidated?.payload as { drift: string }).drift).toContain('Pay £129.00');
+
+    // Nothing was clicked. A human approved paying £29.00 and was never asked
+    // about £129.00, so their answer does not carry over.
+    expect(h.page.actions.filter((a) => a.startsWith('click'))).toHaveLength(0);
+    expect(h.emitted.some((e) => e.type === 'step.executed')).toBe(false);
+
+    // The run keeps going and re-plans against what is on screen now.
+    expect(result.status).not.toBe('failed');
+  });
+});
+
+describe('the verifier may decline to answer', () => {
+  it('records UNVERIFIABLE as its own verdict and does not count it as a divergence', async () => {
+    const h = harness({
+      planner: new SequencePlanner([
+        click('Tap Submit', 'The server received the request'),
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
+      ]),
+      verifier: new FixedVerifier({
+        verdict: 'UNVERIFIABLE',
+        reason: 'The page shows a spinner, which neither confirms nor contradicts the claim.',
+      }),
+      autonomy: 'full',
+    });
+
+    const result = await h.exec();
+
+    const verified = h.emitted.find((e) => e.type === 'step.verified');
+    expect((verified?.payload as { verdict: string }).verdict).toBe('unverifiable');
+
+    // Not a caught contradiction, so it must not trip the divergence counter --
+    // and not an agreement either, so it must not read as one.
+    expect(h.emitted.some((e) => e.type === 'divergence.detected')).toBe(false);
+    expect(result.divergences).toBe(0);
+    expect(result.status).toBe('completed');
+  });
+});
