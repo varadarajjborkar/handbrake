@@ -1,0 +1,15 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'tests/*'
+
+# Native/postinstall builds we explicitly trust. pnpm blocks these by default;
+# listing them here keeps `pnpm install --frozen-lockfile` reproducible in CI
+# instead of depending on an interactive approval prompt.
+allowBuilds:
+  cpu-features: true # transitive: testcontainers -> ssh2
+  esbuild: true # vitest / tsx
+  msgpackr-extract: true # bullmq job payload codec
+  protobufjs: true # opentelemetry otlp exporter
+  sharp: true # next/image
+  ssh2: true # testcontainers

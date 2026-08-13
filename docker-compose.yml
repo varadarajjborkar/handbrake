@@ -1,0 +1,177 @@
+name: handbrake
+
+# `docker compose up` brings up the whole system with zero manual steps:
+# postgres + redis + minio (with its bucket created), the Cinemaxx fixture site,
+# the API, the run worker (which owns the Playwright browser), and the web UI.
+# Migrations and the demo seed run automatically before the API starts serving.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: handbrake
+      POSTGRES_PASSWORD: handbrake
+      POSTGRES_DB: handbrake
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U handbrake -d handbrake']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: handbrake
+      MINIO_ROOT_PASSWORD: handbrake-secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: creates the screenshots bucket so nothing has to be clicked in a
+  # console before the first run.
+  minio-init:
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 handbrake handbrake-secret &&
+      mc mb --ignore-existing local/handbrake-screenshots &&
+      echo 'bucket ready'
+      "
+
+  fixture:
+    build:
+      context: .
+      dockerfile: apps/fixture/Dockerfile
+    environment:
+      PORT: 3001
+      NODE_ENV: production
+    ports:
+      - '3001:3001'
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'apps/api/dist/server.js']
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      WEB_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgres://handbrake:handbrake@postgres:5432/handbrake
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: handbrake-screenshots
+      S3_ACCESS_KEY: handbrake
+      S3_SECRET_KEY: handbrake-secret
+      S3_FORCE_PATH_STYLE: 'true'
+      FIXTURE_URL: http://fixture:3001
+      RUN_MIGRATIONS: 'true'
+      RUN_SEED: 'true'
+    ports:
+      - '4000:4000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Separate process from the API on purpose: it holds the Playwright browser,
+  # and a browser crash must not take the API down with it.
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'apps/api/dist/worker.js']
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://handbrake:handbrake@postgres:5432/handbrake
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: handbrake-screenshots
+      S3_ACCESS_KEY: handbrake
+      S3_SECRET_KEY: handbrake-secret
+      S3_FORCE_PATH_STYLE: 'true'
+      FIXTURE_URL: http://fixture:3001
+      LLM_PROVIDER: ${LLM_PROVIDER:-scripted}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PLANNER_MODEL: ${PLANNER_MODEL:-claude-sonnet-5}
+      VERIFIER_MODEL: ${VERIFIER_MODEL:-claude-sonnet-5}
+      MAX_STEPS: ${MAX_STEPS:-40}
+      DIVERGENCE_LIMIT: ${DIVERGENCE_LIMIT:-3}
+    depends_on:
+      api:
+        condition: service_healthy
+      fixture:
+        condition: service_healthy
+    # Chromium needs more than the default 64MB of /dev/shm.
+    shm_size: '1gb'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
