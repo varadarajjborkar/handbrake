@@ -21,7 +21,7 @@
     "db:generate": "pnpm --filter @handbrake/db generate",
     "db:migrate": "pnpm --filter @handbrake/db migrate",
     "seed": "pnpm --filter @handbrake/api seed",
-    "demo": "pnpm --filter @handbrake/agent demo"
+    "demo": "turbo run build --filter=@handbrake/agent && pnpm --filter @handbrake/agent demo"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
