@@ -195,7 +195,38 @@ so it can be undone deliberately.
 
 ---
 
-## 10. What I would do differently with more time
+## 10. One key in `.env`, and a ladder to resolve it
+
+**Decision.** `LLM_PROVIDER` defaults to `auto` and resolves by which key is
+present: Anthropic, then Ollama Cloud, then the deterministic offline pair. Both
+providers implement the same `Planner` and `Verifier` interfaces and share the
+same pure prompt builders.
+
+**Alternatives.** Require the provider to be named. Or support one provider and
+tell people to fork.
+
+**Why.** Every configuration a reviewer can get wrong is a reviewer who does not
+see the thing work. There is no combination of keys that fails to boot, and no
+key at all still gives a complete working system, because the offline pair is a
+real implementation rather than a stub. Anthropic sits above Ollama because the
+verifier prompt was written and tuned against those models; the ladder is a
+preference order, not a claim that they are interchangeable.
+
+The port boundary is what made the second provider ~200 lines. What it does not
+get to change is the isolation: `buildVerifierPrompt` is a pure function and
+both providers call it, so the verifier sees the same fields either way.
+
+Two things are provider-specific and worth stating. Ollama's client is *shared*
+between the planner and the verifier, unlike Anthropic's, because what is shared
+is a rate limiter and the quota it protects is per account -- it still carries no
+conversation state. And a text-only verifier model is announced loudly at
+startup, because the verifier's independence rests on it looking at the page,
+and a weaker check that renders identically in the timeline is the kind of
+silent degradation this project exists to argue against.
+
+---
+
+## 11. What I would do differently with more time
 
 **Two-model verification for the critical gates.** Right now one verifier looks
 at every step. For `critical`-severity actions — the payment submit, the legal

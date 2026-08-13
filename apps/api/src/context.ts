@@ -1,6 +1,11 @@
 import { S3BlobStore, createAgents } from '@handbrake/agent';
 import { createDb, PgRunStore, pingDb, type DbHandle } from '@handbrake/db';
-import { loadDefaultPolicy, type BlobStore, type PolicyDocument } from '@handbrake/core';
+import {
+  loadDefaultPolicy,
+  resolveLlmProvider,
+  type BlobStore,
+  type PolicyDocument,
+} from '@handbrake/core';
 import { Queue } from 'bullmq';
 // ioredis is CJS: under NodeNext the default import resolves to the module
 // object rather than the class, so the named export is the one that constructs.
@@ -90,13 +95,31 @@ export async function readiness(ctx: AppContext): Promise<{
   return { ok: Object.values(checks).every(Boolean), checks };
 }
 
-/** Build the planner/verifier pair from configuration. */
+/**
+ * Build the planner/verifier pair from configuration.
+ *
+ * The provider is resolved rather than read: with `LLM_PROVIDER` unset, whoever
+ * pasted a key into `.env` gets that provider, and with no key at all the run
+ * uses the deterministic offline pair. Naming a provider explicitly still wins.
+ */
 export function agentsFor(ctx: AppContext) {
+  const provider = resolveLlmProvider(ctx.env);
+  const models =
+    provider === 'ollama'
+      ? { planner: ctx.env.OLLAMA_PLANNER_MODEL, verifier: ctx.env.OLLAMA_VERIFIER_MODEL }
+      : { planner: ctx.env.PLANNER_MODEL, verifier: ctx.env.VERIFIER_MODEL };
+
   return createAgents({
-    provider: ctx.env.LLM_PROVIDER,
-    apiKey: ctx.env.ANTHROPIC_API_KEY,
-    plannerModel: ctx.env.PLANNER_MODEL,
-    verifierModel: ctx.env.VERIFIER_MODEL,
+    provider,
+    apiKey: provider === 'ollama' ? ctx.env.OLLAMA_API_KEY : ctx.env.ANTHROPIC_API_KEY,
+    plannerModel: models.planner,
+    verifierModel: models.verifier,
     logger: ctx.logger,
+    ollama: {
+      host: ctx.env.OLLAMA_HOST,
+      minIntervalMs: ctx.env.OLLAMA_MIN_INTERVAL_MS,
+      maxOutputTokens: ctx.env.OLLAMA_MAX_OUTPUT_TOKENS,
+      maxRetries: ctx.env.OLLAMA_MAX_RETRIES,
+    },
   });
 }

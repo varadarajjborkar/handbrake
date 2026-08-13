@@ -7,12 +7,13 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker.ts",
-    "start": "node dist/server.js",
-    "start:worker": "node dist/worker.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "start:worker": "node --env-file-if-exists=../../.env dist/worker.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
-    "clean": "rm -rf dist .turbo"
+    "clean": "rm -rf dist .turbo",
+    "seed": "node --env-file-if-exists=../../.env dist/seed.js"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",

@@ -138,8 +138,36 @@ offline planner and verifier.
 | API | http://localhost:4000 |
 | Cinemaxx fixture | http://localhost:3001 |
 
-To use real models instead, set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`
-in `.env`.
+### Using real models
+
+Paste one key into `.env` and that is the whole configuration step:
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-...     # or
+OLLAMA_API_KEY=...               # from ollama.com/settings/keys
+```
+
+`LLM_PROVIDER` defaults to `auto` and walks a ladder: Anthropic if its key is
+present, then Ollama Cloud, then the offline pair. No combination of keys fails
+to boot. Setting `LLM_PROVIDER` explicitly overrides the ladder and then that
+provider's key is required — asking for one provider and silently getting
+another is worse than refusing to start.
+
+| | Planner | Verifier |
+|---|---|---|
+| `anthropic` | `PLANNER_MODEL` (default `claude-opus-5`) | `VERIFIER_MODEL` (default `claude-opus-5`) |
+| `ollama` | `OLLAMA_PLANNER_MODEL` (default `gpt-oss:120b-cloud`) | `OLLAMA_VERIFIER_MODEL` (default `qwen3.5:cloud`) |
+
+**The verifier needs to see.** It is the only component given a screenshot, and
+about half the Ollama Cloud catalogue is text-only. Pointing it at a text-only
+model degrades the check to the accessibility tree and page text — still a real
+check, but a weaker one, and Handbrake says so at startup rather than quietly
+dropping the image. Vision-capable cloud families: `qwen3.5`, `kimi-k3`,
+`kimi-k2`, `gemma4`, `minimax-m3`, `mistral-large`.
+
+Ollama Cloud meters usage by session and by week, and a run makes two calls per
+step, so `OLLAMA_MIN_INTERVAL_MS` spaces requests, `OLLAMA_MAX_OUTPUT_TOKENS`
+bounds a response, and 429s are retried against the server's own `Retry-After`.
 
 ### The demo, in one command
 

@@ -7,8 +7,10 @@ import {
   autonomySchema,
   formatDuration,
   isEvent,
+  llmEnvSchema,
   loadDefaultPolicy,
   nowIso,
+  resolveLlmProvider,
   type Autonomy,
   type RunEvent,
   type RunEventEmitter,
@@ -104,12 +106,22 @@ async function main(): Promise<void> {
         ? new DenyingApprovalGate()
         : new ScriptedApprovalGate({ decision: 'approved', amendment: null, resolvedBy: 'auto' });
 
+  // Same ladder the API uses: whichever key is in the environment wins, and
+  // with none the run uses the offline pair. `LLM_PROVIDER` overrides.
+  const llm = llmEnvSchema.parse(process.env);
+  const provider = resolveLlmProvider(llm);
   const { planner, verifier } = createAgents({
-    provider: (process.env.LLM_PROVIDER as 'anthropic' | 'scripted') ?? 'scripted',
-    apiKey: process.env.ANTHROPIC_API_KEY,
-    plannerModel: process.env.PLANNER_MODEL ?? 'claude-opus-5',
-    verifierModel: process.env.VERIFIER_MODEL ?? 'claude-opus-5',
+    provider,
+    apiKey: provider === 'ollama' ? llm.OLLAMA_API_KEY : llm.ANTHROPIC_API_KEY,
+    plannerModel: provider === 'ollama' ? llm.OLLAMA_PLANNER_MODEL : llm.PLANNER_MODEL,
+    verifierModel: provider === 'ollama' ? llm.OLLAMA_VERIFIER_MODEL : llm.VERIFIER_MODEL,
     logger,
+    ollama: {
+      host: llm.OLLAMA_HOST,
+      minIntervalMs: llm.OLLAMA_MIN_INTERVAL_MS,
+      maxOutputTokens: llm.OLLAMA_MAX_OUTPUT_TOKENS,
+      maxRetries: llm.OLLAMA_MAX_RETRIES,
+    },
   });
 
   const events: RunEventEmitter = {
@@ -124,7 +136,7 @@ async function main(): Promise<void> {
     task,
     target: target.toString(),
     autonomy,
-    provider: process.env.LLM_PROVIDER ?? 'scripted',
+    provider,
     approve: values.approve ?? 'auto',
   });
 

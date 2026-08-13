@@ -19,7 +19,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
-    "demo": "node dist/cli.js",
+    "demo": "node --env-file-if-exists=../../.env dist/cli.js",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

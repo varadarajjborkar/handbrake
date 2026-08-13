@@ -40,22 +40,83 @@ export const s3EnvSchema = z.object({
   S3_FORCE_PATH_STYLE: booleanish.default(true),
 });
 
+/**
+ * Which planner/verifier pair to build.
+ *
+ * `auto` is the default and resolves down a ladder: whichever key is present
+ * wins, Anthropic first. Pasting one key into `.env` is the whole configuration
+ * step -- there is nothing else to set and no combination that fails to boot.
+ * Naming a provider explicitly overrides the ladder and then its key is
+ * required, because "I asked for Anthropic and silently got something else" is
+ * a worse outcome than refusing to start.
+ */
+export const llmProviderSchema = z.enum(['auto', 'anthropic', 'ollama', 'scripted']);
+export type LlmProvider = z.infer<typeof llmProviderSchema>;
+/** What `auto` can actually resolve to. */
+export type ResolvedLlmProvider = Exclude<LlmProvider, 'auto'>;
+
 export const llmEnvSchema = z
   .object({
-    LLM_PROVIDER: z.enum(['anthropic', 'scripted']).default('scripted'),
+    LLM_PROVIDER: llmProviderSchema.default('auto'),
+
     ANTHROPIC_API_KEY: z.string().optional(),
-    PLANNER_MODEL: z.string().default('claude-sonnet-5'),
-    VERIFIER_MODEL: z.string().default('claude-sonnet-5'),
+    PLANNER_MODEL: z.string().default('claude-opus-5'),
+    VERIFIER_MODEL: z.string().default('claude-opus-5'),
+
+    /** Ollama Cloud. Create a key at ollama.com/settings/keys. */
+    OLLAMA_API_KEY: z.string().optional(),
+    OLLAMA_HOST: z.string().url().default('https://ollama.com'),
+    /**
+     * The planner never sees a screenshot, so a text-only model is fine here.
+     * The verifier does, so its default is a vision model -- see ollama.ts,
+     * which refuses to quietly drop the screenshot.
+     */
+    OLLAMA_PLANNER_MODEL: z.string().default('gpt-oss:120b-cloud'),
+    OLLAMA_VERIFIER_MODEL: z.string().default('qwen3.5:cloud'),
+    /**
+     * Consumption controls. Ollama Cloud meters by session and by week, and a
+     * run makes two calls per step, so a wedged loop is a quota event rather
+     * than a slow afternoon. The floor spaces requests out; the cap bounds a
+     * single response.
+     */
+    OLLAMA_MIN_INTERVAL_MS: z.coerce.number().int().nonnegative().default(600),
+    OLLAMA_MAX_OUTPUT_TOKENS: positiveInt.default(700),
+    OLLAMA_MAX_RETRIES: z.coerce.number().int().nonnegative().max(5).default(3),
   })
   .superRefine((env, ctx) => {
-    if (env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
+    const required: Partial<Record<LlmProvider, 'ANTHROPIC_API_KEY' | 'OLLAMA_API_KEY'>> = {
+      anthropic: 'ANTHROPIC_API_KEY',
+      ollama: 'OLLAMA_API_KEY',
+    };
+    const key = required[env.LLM_PROVIDER];
+    if (key && !env[key]) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['ANTHROPIC_API_KEY'],
-        message: 'required when LLM_PROVIDER=anthropic',
+        path: [key],
+        message: `required when LLM_PROVIDER=${env.LLM_PROVIDER}. Leave LLM_PROVIDER unset to pick whichever key is present.`,
       });
     }
   });
+
+/**
+ * Walk the ladder. Pure, so both entrypoints and the tests agree on it.
+ *
+ * Anthropic sits above Ollama deliberately: the verifier is the product, and
+ * the models it was designed and prompt-tuned against are the Claude ones. An
+ * Ollama key is the fallback, not a peer.
+ */
+export function resolveLlmProvider(env: {
+  LLM_PROVIDER: LlmProvider;
+  ANTHROPIC_API_KEY?: string | undefined;
+  OLLAMA_API_KEY?: string | undefined;
+}): ResolvedLlmProvider {
+  if (env.LLM_PROVIDER !== 'auto') return env.LLM_PROVIDER;
+  if (env.ANTHROPIC_API_KEY) return 'anthropic';
+  if (env.OLLAMA_API_KEY) return 'ollama';
+  // No key anywhere: the deterministic offline pair, which is what makes
+  // `docker compose up` and CI work with no account at all.
+  return 'scripted';
+}
 
 export const agentEnvSchema = z.object({
   MAX_STEPS: positiveInt.default(40),

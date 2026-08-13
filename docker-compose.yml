@@ -151,10 +151,20 @@ services:
       S3_SECRET_KEY: handbrake-secret
       S3_FORCE_PATH_STYLE: 'true'
       FIXTURE_URL: http://fixture:3001
-      LLM_PROVIDER: ${LLM_PROVIDER:-scripted}
+      # `auto` picks whichever key is in .env, Anthropic first, and falls back
+      # to the deterministic offline pair when there is none -- which is why
+      # `docker compose up` works with no account at all.
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       PLANNER_MODEL: ${PLANNER_MODEL:-claude-opus-5}
       VERIFIER_MODEL: ${VERIFIER_MODEL:-claude-opus-5}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-https://ollama.com}
+      OLLAMA_PLANNER_MODEL: ${OLLAMA_PLANNER_MODEL:-gpt-oss:120b-cloud}
+      OLLAMA_VERIFIER_MODEL: ${OLLAMA_VERIFIER_MODEL:-qwen3.5:cloud}
+      OLLAMA_MIN_INTERVAL_MS: ${OLLAMA_MIN_INTERVAL_MS:-600}
+      OLLAMA_MAX_OUTPUT_TOKENS: ${OLLAMA_MAX_OUTPUT_TOKENS:-700}
+      OLLAMA_MAX_RETRIES: ${OLLAMA_MAX_RETRIES:-3}
       MAX_STEPS: ${MAX_STEPS:-40}
       DIVERGENCE_LIMIT: ${DIVERGENCE_LIMIT:-3}
     depends_on:
