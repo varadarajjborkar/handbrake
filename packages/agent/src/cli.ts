@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import pino from 'pino';
 import {
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
       headed: { type: 'boolean', default: false },
       'max-steps': { type: 'string', default: '25' },
       out: { type: 'string', default: '.handbrake' },
+      dump: { type: 'string' },
       help: { type: 'boolean', default: false },
     },
     allowPositionals: true,
@@ -164,6 +166,7 @@ async function main(): Promise<void> {
       await events.emit('run.aborted', { reason: result.summary, status: result.status });
     }
 
+    if (values.dump) await dumpRun(store, run.id, values.dump);
     await summarise(store, run.id, result.status, durationMs, values.out ?? '.handbrake');
     process.exitCode = result.status === 'completed' ? 0 : 1;
   } catch (error) {
@@ -248,6 +251,26 @@ function printEvent(event: RunEvent): void {
   }
 }
 
+/**
+ * Write the run, its steps and its full event log to a JSON file.
+ *
+ * The web app renders a projection of the event log and nothing else, so a
+ * dump plus the screenshots on disk is everything the UI needs. That makes the
+ * frontend reviewable -- and the demo recordable -- without Postgres, Redis and
+ * MinIO having to be up.
+ */
+async function dumpRun(store: MemoryRunStore, runId: string, target: string): Promise<void> {
+  const [run, steps, events] = await Promise.all([
+    store.getRun(runId),
+    store.listSteps(runId),
+    store.listEvents(runId),
+  ]);
+  const path = resolve(target);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `${JSON.stringify({ run, steps, events }, null, 2)}\n`);
+  console.log(`  ${C.dim(`dump: ${path}`)}`);
+}
+
 async function summarise(
   store: MemoryRunStore,
   runId: string,
@@ -293,6 +316,8 @@ Options
   --max-steps <n>      Hard step ceiling                  (default: 25)
   --headed             Show the browser
   --out <dir>          Where to write screenshots         (default: .handbrake)
+  --dump <file>        Write run, steps and events as JSON. The web app can be
+                       previewed against this with no database running.
 
 Environment
   LLM_PROVIDER=scripted|anthropic   (default: scripted — no API key needed)

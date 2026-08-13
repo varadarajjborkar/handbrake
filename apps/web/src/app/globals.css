@@ -1,0 +1,8 @@
+@import '@handbrake/ui/tokens.css';
+
+/*
+ * Tailwind scans the files it is pointed at. The design system lives outside
+ * this app's directory, so its classes have to be declared as a source or they
+ * are pruned from the build.
+ */
+@source "../../../../packages/ui/src";
