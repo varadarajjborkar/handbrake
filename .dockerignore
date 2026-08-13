@@ -1,0 +1,25 @@
+# Everything the images build for themselves. Copying a host `node_modules`
+# into a container is how you get a native binding compiled for the wrong
+# platform and a very confusing afternoon.
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+
+# Local run artefacts: screenshots and dumps from `pnpm demo`.
+.handbrake
+
+# Test output
+**/playwright-report
+**/test-results
+
+.git
+.github
+.env
+.env.*
+!.env.example
+docs/
+*.md
+!README.md
