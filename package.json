@@ -20,7 +20,7 @@
     "test:e2e": "pnpm --filter @handbrake/e2e test",
     "db:generate": "pnpm --filter @handbrake/db generate",
     "db:migrate": "pnpm --filter @handbrake/db migrate",
-    "seed": "pnpm --filter @handbrake/db seed",
+    "seed": "pnpm --filter @handbrake/api seed",
     "demo": "pnpm --filter @handbrake/agent demo"
   },
   "devDependencies": {
