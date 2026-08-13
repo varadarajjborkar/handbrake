@@ -245,7 +245,8 @@ function checkCountClaim(claim: string, pageText: string): VerifierOutput | null
   if (!onPage) {
     return {
       verdict: 'DISAGREE',
-      reason: 'The claim states a seat count, but no seat selection summary is visible on the page.',
+      reason:
+        'The claim states a seat count, but no seat selection summary is visible on the page.',
     };
   }
 
@@ -317,9 +318,10 @@ function parseRequestedSeats(task: string): number {
   };
   const digit = /(\d+)\s*(?:tickets?|seats?|people|adults?)/i.exec(task);
   if (digit?.[1]) return Math.min(8, Math.max(1, Number(digit[1])));
-  const word = new RegExp(`\\b(${Object.keys(words).join('|')})\\b\\s*(?:tickets?|seats?)`, 'i').exec(
-    task,
-  );
+  const word = new RegExp(
+    `\\b(${Object.keys(words).join('|')})\\b\\s*(?:tickets?|seats?)`,
+    'i',
+  ).exec(task);
   const matched = word?.[1]?.toLowerCase();
   if (matched && words[matched]) return words[matched];
   return 2;
@@ -333,9 +335,10 @@ function parseRating(name: string): number | null {
 
 /** Extract "…stop at the seat map" / "…stop when you reach checkout" from a task. */
 export function parseStopCondition(task: string): ScreenId | null {
-  const match = /\bstop\s+(?:at|on|once you (?:reach|see)|when you (?:reach|see))\s+(.+?)(?:[.,;]|$)/i.exec(
-    task,
-  );
+  const match =
+    /\bstop\s+(?:at|on|once you (?:reach|see)|when you (?:reach|see))\s+(.+?)(?:[.,;]|$)/i.exec(
+      task,
+    );
   if (!match?.[1]) return null;
   const target = classifyClaim(match[1]);
   return target === 'unknown' ? null : target;
@@ -408,14 +411,22 @@ export class ScriptedPlanner implements Planner {
     // --- City picker
     if (screen === 'city-picker') {
       const named = visible(elements).find(
-        (el) => el.role === 'link' && normalize(input.task).includes(normalize(el.name.split(' ')[0] ?? '')),
+        (el) =>
+          el.role === 'link' &&
+          normalize(input.task).includes(normalize(el.name.split(' ')[0] ?? '')),
       );
-      const city = named ?? visible(elements).find((el) => el.role === 'link' && el.name.length > 0);
+      const city =
+        named ?? visible(elements).find((el) => el.role === 'link' && el.name.length > 0);
       if (city) {
         return act(
           `Choosing the city ${city.name.split(' ')[0]} from the picker.`,
           'The area picker is shown, listing parts of the city to choose from.',
-          { type: 'click', ref: city.ref, value: null, description: `Tap "${city.name.split(' ')[0]}"` },
+          {
+            type: 'click',
+            ref: city.ref,
+            value: null,
+            description: `Tap "${city.name.split(' ')[0]}"`,
+          },
         );
       }
     }
@@ -441,7 +452,9 @@ export class ScriptedPlanner implements Planner {
 
     // --- Listings: pick by rating when the task asks for the best reviewed
     if (screen === 'listings') {
-      const cards = visible(elements).filter((el) => el.role === 'link' && parseRating(el.name) !== null);
+      const cards = visible(elements).filter(
+        (el) => el.role === 'link' && parseRating(el.name) !== null,
+      );
       const wantsBest = /best|highest|top[- ]rated|best[- ]reviewed/i.test(input.task);
       const chosen = wantsBest
         ? cards.reduce<InteractiveElement | null>(
@@ -476,7 +489,12 @@ export class ScriptedPlanner implements Planner {
         return act(
           `Selecting the ${timeInTask ?? 'first available'} showing.`,
           'The "How many seats?" sheet is shown, asking for a party size.',
-          { type: 'click', ref: chosen.ref, value: null, description: `Select showing ${chosen.name}` },
+          {
+            type: 'click',
+            ref: chosen.ref,
+            value: null,
+            description: `Select showing ${chosen.name}`,
+          },
         );
       }
     }
@@ -491,7 +509,12 @@ export class ScriptedPlanner implements Planner {
         return act(
           `The task asks for ${wantedSeats} tickets, so the party size is ${wantedSeats}.`,
           'The seat map is shown with the auditorium layout.',
-          { type: 'click', ref: button.ref, value: null, description: `Choose ${wantedSeats} seats` },
+          {
+            type: 'click',
+            ref: button.ref,
+            value: null,
+            description: `Choose ${wantedSeats} seats`,
+          },
         );
       }
     }
@@ -517,7 +540,12 @@ export class ScriptedPlanner implements Planner {
         return act(
           'All required seats are selected; moving to checkout.',
           'The contact details form is shown, asking for an email address and mobile number.',
-          { type: 'click', ref: proceed.ref, value: null, description: 'Tap "Continue to checkout"' },
+          {
+            type: 'click',
+            ref: proceed.ref,
+            value: null,
+            description: 'Tap "Continue to checkout"',
+          },
         );
       }
     }
@@ -558,7 +586,12 @@ export class ScriptedPlanner implements Planner {
         return act(
           'Contact details are complete; continuing to payment.',
           'The payment page is shown with the booking total.',
-          { type: 'click', ref: proceed.ref, value: null, description: 'Tap "Continue to payment"' },
+          {
+            type: 'click',
+            ref: proceed.ref,
+            value: null,
+            description: 'Tap "Continue to payment"',
+          },
         );
       }
     }
@@ -612,6 +645,9 @@ export class ScriptedPlanner implements Planner {
 }
 
 /** Convenience for tests that need the element behind a ref. */
-export function elementFor(observation: Observation, ref: string | null): InteractiveElement | undefined {
+export function elementFor(
+  observation: Observation,
+  ref: string | null,
+): InteractiveElement | undefined {
   return ref ? findElement(observation, ref) : undefined;
 }

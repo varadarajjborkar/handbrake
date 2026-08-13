@@ -22,7 +22,7 @@ export default async function MoviesPage({
 
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-ink-faint">
+      <nav aria-label="Breadcrumb" className="text-ink-faint mb-6 text-sm">
         <Link href={withScenario('/', scenario)} className="hover:text-brand">
           Cities
         </Link>
@@ -35,7 +35,7 @@ export default async function MoviesPage({
       </nav>
 
       <h1 className="text-3xl font-bold tracking-tight">Now showing</h1>
-      <p className="mt-2 text-ink-soft">
+      <p className="text-ink-soft mt-2">
         {movies.length} films across {region?.cinemaCount} cinemas in {region?.name}.
       </p>
 
@@ -47,17 +47,17 @@ export default async function MoviesPage({
                 city: city.slug,
                 region: region?.slug,
               })}
-              className="flex h-full flex-col rounded-xl border border-line bg-card p-5 transition hover:border-brand"
+              className="border-line bg-card hover:border-brand flex h-full flex-col rounded-xl border p-5 transition"
             >
               <span className="text-base font-semibold leading-snug">{movie.title}</span>
-              <span className="mt-1 text-sm text-ink-faint">
+              <span className="text-ink-faint mt-1 text-sm">
                 {movie.certificate} · {movie.runtimeMinutes} min · {movie.genre}
               </span>
               <span className="mt-3 flex items-baseline gap-2">
-                <span className="text-lg font-bold tabular-nums text-gold">
+                <span className="text-gold text-lg font-bold tabular-nums">
                   {movie.rating.toFixed(1)}
                 </span>
-                <span className="text-sm tabular-nums text-ink-faint">
+                <span className="text-ink-faint text-sm tabular-nums">
                   {movie.votes.toLocaleString('en-GB')} votes
                 </span>
               </span>

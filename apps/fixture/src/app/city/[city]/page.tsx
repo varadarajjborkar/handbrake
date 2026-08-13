@@ -25,7 +25,7 @@ export default async function RegionPage({
 
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-ink-faint">
+      <nav aria-label="Breadcrumb" className="text-ink-faint mb-6 text-sm">
         <Link href={withScenario('/', scenario)} className="hover:text-brand">
           Cities
         </Link>
@@ -34,19 +34,19 @@ export default async function RegionPage({
       </nav>
 
       <h1 className="text-3xl font-bold tracking-tight">Which part of {city.name}?</h1>
-      <p className="mt-2 text-ink-soft">
+      <p className="text-ink-soft mt-2">
         We need an area before we can show you screenings and seat availability.
       </p>
 
-      <ul className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+      <ul className="divide-line border-line bg-card mt-8 divide-y overflow-hidden rounded-xl border">
         {city.regions.map((region) => (
           <li key={region.slug}>
             <Link
               href={withScenario(`/city/${city.slug}/movies`, scenario, { region: region.slug })}
-              className="flex items-center justify-between px-5 py-4 transition hover:bg-paper"
+              className="hover:bg-paper flex items-center justify-between px-5 py-4 transition"
             >
               <span className="font-medium">{region.name}</span>
-              <span className="text-sm text-ink-faint">{region.cinemaCount} cinemas</span>
+              <span className="text-ink-faint text-sm">{region.cinemaCount} cinemas</span>
             </Link>
           </li>
         ))}

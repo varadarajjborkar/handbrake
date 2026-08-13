@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import {
   plannerOutputSchema,
   truncate,
@@ -205,5 +205,8 @@ export function resolvePlaceholders(
   providedData: Record<string, string>,
 ): string | null {
   if (value === null) return null;
-  return value.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (match, key: string) => providedData[key] ?? match);
+  return value.replace(
+    /\{\{\s*([\w.-]+)\s*\}\}/g,
+    (match, key: string) => providedData[key] ?? match,
+  );
 }

@@ -16,10 +16,12 @@ export const DEFAULT_VIEWPORT = { width: 900, height: 900 } as const;
  * never leak into the next. For a tool whose job is to be trustworthy about
  * what happened, a shared session would make every run's evidence suspect.
  */
-export async function launchBrowser(options: {
-  headless?: boolean;
-  viewport?: { width: number; height: number };
-} = {}): Promise<BrowserSession> {
+export async function launchBrowser(
+  options: {
+    headless?: boolean;
+    viewport?: { width: number; height: number };
+  } = {},
+): Promise<BrowserSession> {
   const browser = await chromium.launch({
     headless: options.headless ?? true,
     args: ['--disable-dev-shm-usage'],

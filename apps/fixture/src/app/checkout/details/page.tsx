@@ -36,7 +36,7 @@ export default async function CheckoutDetailsPage({
 
   return (
     <div>
-      <ol className="mb-8 flex items-center gap-2 text-xs uppercase tracking-widest text-ink-faint">
+      <ol className="text-ink-faint mb-8 flex items-center gap-2 text-xs uppercase tracking-widest">
         <li className="text-brand">1. Details</li>
         <li aria-hidden>→</li>
         <li>2. Payment</li>
@@ -45,7 +45,7 @@ export default async function CheckoutDetailsPage({
       </ol>
 
       <h1 className="text-3xl font-bold tracking-tight">Your details</h1>
-      <p className="mt-2 text-ink-soft">
+      <p className="text-ink-soft mt-2">
         We will send your tickets here. {movie ? `${movie.title} · ` : ''}
         {cinema} · <span className="tabular-nums">{time}</span>
       </p>

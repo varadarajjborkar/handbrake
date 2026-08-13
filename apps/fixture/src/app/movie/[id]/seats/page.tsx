@@ -35,7 +35,7 @@ export default async function SeatsPage({
 
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-ink-faint">
+      <nav aria-label="Breadcrumb" className="text-ink-faint mb-6 text-sm">
         <Link
           href={withScenario(`/movie/${movie.id}`, scenario, {
             city: citySlug,

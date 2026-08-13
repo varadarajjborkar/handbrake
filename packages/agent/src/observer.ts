@@ -23,7 +23,11 @@ const MAX_ELEMENTS = 120;
  * evaluated in the page, so it cannot close over anything from this module.
  */
 /* c8 ignore start -- executed in the browser context, not under node coverage */
-function extractInteractive(config: { refAttribute: string; maxElements: number; maxText: number }) {
+function extractInteractive(config: {
+  refAttribute: string;
+  maxElements: number;
+  maxText: number;
+}) {
   const { refAttribute, maxElements, maxText } = config;
 
   const INTERACTIVE_SELECTOR = [
@@ -100,7 +104,11 @@ function extractInteractive(config: { refAttribute: string; maxElements: number;
     const ariaLabel = collapse(el.getAttribute('aria-label'));
     if (ariaLabel) return ariaLabel;
 
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+    if (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement
+    ) {
       const labels = (el as HTMLInputElement).labels;
       if (labels && labels.length > 0) {
         const text = Array.from(labels)

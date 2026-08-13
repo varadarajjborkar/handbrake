@@ -4,7 +4,11 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import type { BlobStore, S3Env } from '@handbrake/core';
 
 /** Screenshot keys are run-scoped so a run's evidence is one prefix in the bucket. */
-export function screenshotKey(runId: string, stepIndex: number, kind: 'after' | 'approval'): string {
+export function screenshotKey(
+  runId: string,
+  stepIndex: number,
+  kind: 'after' | 'approval',
+): string {
   return `runs/${runId}/steps/${String(stepIndex).padStart(3, '0')}-${kind}.png`;
 }
 

@@ -22,7 +22,7 @@ export default async function ConfirmationPage({
 
   return (
     <div>
-      <ol className="mb-8 flex items-center gap-2 text-xs uppercase tracking-widest text-ink-faint">
+      <ol className="text-ink-faint mb-8 flex items-center gap-2 text-xs uppercase tracking-widest">
         <li>1. Details</li>
         <li aria-hidden>→</li>
         <li>2. Payment</li>
@@ -31,11 +31,11 @@ export default async function ConfirmationPage({
       </ol>
 
       <h1 className="text-3xl font-bold tracking-tight">Booking confirmed</h1>
-      <p className="mt-2 text-ink-soft">
-        Reference <span className="font-mono font-semibold text-ink">{reference}</span>
+      <p className="text-ink-soft mt-2">
+        Reference <span className="text-ink font-mono font-semibold">{reference}</span>
       </p>
 
-      <dl className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+      <dl className="divide-line border-line bg-card mt-8 divide-y overflow-hidden rounded-xl border">
         <div className="flex justify-between px-5 py-4">
           <dt className="text-ink-soft">Film</dt>
           <dd className="font-semibold">{movie?.title ?? 'Selected film'}</dd>
@@ -52,19 +52,19 @@ export default async function ConfirmationPage({
           <dt className="text-ink-soft">Tickets</dt>
           <dd className="font-semibold tabular-nums">{seats}</dd>
         </div>
-        <div className="flex justify-between bg-paper px-5 py-4">
+        <div className="bg-paper flex justify-between px-5 py-4">
           <dt className="font-semibold">Paid</dt>
           <dd className="text-xl font-bold tabular-nums">£{total}</dd>
         </div>
       </dl>
 
-      <p className="mt-6 rounded-lg border border-line bg-card px-5 py-4 text-sm text-ink-soft">
+      <p className="border-line bg-card text-ink-soft mt-6 rounded-lg border px-5 py-4 text-sm">
         Nothing was charged. This is a fixture site with no payment processor attached.
       </p>
 
       <Link
         href={withScenario('/', scenario)}
-        className="mt-6 inline-block rounded-lg border border-line px-6 py-3 font-semibold transition hover:bg-paper"
+        className="border-line hover:bg-paper mt-6 inline-block rounded-lg border px-6 py-3 font-semibold transition"
       >
         Back to Cinemaxx
       </Link>

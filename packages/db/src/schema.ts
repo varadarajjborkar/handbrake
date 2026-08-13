@@ -42,7 +42,10 @@ export const runs = pgTable(
     status: runStatusEnum('status').notNull().default('queued'),
     /** The ONLY values the agent may type. Enforced in code, not by prompt. */
     providedData: jsonb('provided_data').notNull().default({}),
-    allowedOrigins: text('allowed_origins').array().notNull().default(sql`ARRAY[]::text[]`),
+    allowedOrigins: text('allowed_origins')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
     seed: text('seed'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     endedAt: timestamp('ended_at', { withTimezone: true }),
@@ -95,7 +98,10 @@ export const approvals = pgTable(
     stepId: uuid('step_id')
       .notNull()
       .references(() => steps.id, { onDelete: 'cascade' }),
-    ruleIds: text('rule_ids').array().notNull().default(sql`ARRAY[]::text[]`),
+    ruleIds: text('rule_ids')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     decision: decisionEnum('decision'),

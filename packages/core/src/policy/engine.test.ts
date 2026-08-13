@@ -53,15 +53,15 @@ describe('default policy — payment-submit', () => {
   });
 
   it('fires on a checkout confirmation URL regardless of the element', () => {
-    expect(ruleIds(element({ name: 'Continue' }), action(), 'http://x.test/checkout/confirm')).toContain(
-      'payment-submit',
-    );
+    expect(
+      ruleIds(element({ name: 'Continue' }), action(), 'http://x.test/checkout/confirm'),
+    ).toContain('payment-submit');
   });
 
   it('fires on any action while on a /payment URL', () => {
-    expect(ruleIds(element({ name: 'Continue' }), action(), 'http://x.test/payment/step-2')).toContain(
-      'payment-submit',
-    );
+    expect(
+      ruleIds(element({ name: 'Continue' }), action(), 'http://x.test/payment/step-2'),
+    ).toContain('payment-submit');
   });
 
   // The negative case that word-boundary matching exists for: a read-only link
@@ -119,7 +119,12 @@ describe('default policy — pii-entry', () => {
   });
 
   it('fires on a field named "mobileNumber" even when its type is plain text', () => {
-    const el = element({ tag: 'input', role: 'textbox', fieldType: 'text', fieldName: 'mobileNumber' });
+    const el = element({
+      tag: 'input',
+      role: 'textbox',
+      fieldType: 'text',
+      fieldName: 'mobileNumber',
+    });
     expect(ruleIds(el, action({ type: 'type', value: '07700 900000' }))).toContain('pii-entry');
   });
 
@@ -205,7 +210,11 @@ describe('actions with no element', () => {
 
   it('still applies URL predicates to elementless actions', () => {
     expect(
-      ruleIds(undefined, action({ type: 'scroll', ref: null, value: 'down' }), 'http://x.test/payment'),
+      ruleIds(
+        undefined,
+        action({ type: 'scroll', ref: null, value: 'down' }),
+        'http://x.test/payment',
+      ),
     ).toContain('payment-submit');
   });
 });

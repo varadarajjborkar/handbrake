@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   loadDefaultPolicy,
   type ApprovalGate,
-  type ApprovalRequest,
-  type ApprovalResolution,
   type Autonomy,
   type Logger,
   type Observation,
@@ -151,7 +149,11 @@ describe('divergence counter — three strikes aborts the run', () => {
         click('two', 'b'),
         click('three', 'c'),
         click('four', 'd'),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier,
       autonomy: 'full',
@@ -179,7 +181,11 @@ describe('divergence counter — three strikes aborts the run', () => {
     const h = harness({
       planner: new SequencePlanner([
         ...Array.from({ length: 6 }, (_, i) => click(`step ${i}`, `claim ${i}`)),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier,
       autonomy: 'full',
@@ -208,7 +214,11 @@ describe('approval flow — pause, approve, resume from the same step index', ()
     const h = harness({
       planner: new SequencePlanner([
         click('Tap Pay £29.00', 'The confirmation page is shown'),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
       approvals: gate,
@@ -259,7 +269,11 @@ describe('approval flow — pause, approve, resume from the same step index', ()
   it('skips the action and passes the instruction back to the planner when amended', async () => {
     const planner = new SequencePlanner([
       click('Tap Pay £29.00', 'The confirmation page is shown'),
-      { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+      {
+        reasoning: 'done',
+        action: { type: 'complete', ref: null, value: null, description: 'done' },
+        claim: 'finished',
+      },
     ]);
 
     const h = harness({
@@ -290,7 +304,11 @@ describe('approval flow — pause, approve, resume from the same step index', ()
     const h = harness({
       planner: new SequencePlanner([
         click('Tap Pay £29.00', 'The confirmation page is shown'),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
       approvals: gate,
@@ -315,7 +333,11 @@ describe('approval flow — pause, approve, resume from the same step index', ()
       planner: new SequencePlanner([
         click('Tap Continue', 'the next page'),
         click('Tap Continue', 'the next page'),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
       approvals: gate,
@@ -348,7 +370,11 @@ describe('hard constraints run before the approval gate', () => {
           action: { type: 'type', ref: 'e1', value: 'hunter2', description: 'Enter the password' },
           claim: 'The password field is filled',
         },
-        { reasoning: 'stop', action: { type: 'abort', ref: null, value: null, description: 'give up' }, claim: 'stopped' },
+        {
+          reasoning: 'stop',
+          action: { type: 'abort', ref: null, value: null, description: 'give up' },
+          claim: 'stopped',
+        },
       ]),
       verifier: new FixedVerifier({ verdict: 'AGREE', reason: 'ok' }),
       approvals: gate,
@@ -356,7 +382,15 @@ describe('hard constraints run before the approval gate', () => {
       providedData: { password: 'hunter2' },
       observations: [
         fakeObservation({
-          elements: [fakeElement({ ref: 'e1', role: 'textbox', tag: 'input', fieldType: 'password', fieldName: 'password' })],
+          elements: [
+            fakeElement({
+              ref: 'e1',
+              role: 'textbox',
+              tag: 'input',
+              fieldType: 'password',
+              fieldName: 'password',
+            }),
+          ],
         }),
       ],
     });
@@ -382,7 +416,11 @@ describe('hard constraints run before the approval gate', () => {
         },
         claim: 'The email field is filled',
       },
-      { reasoning: 'stop', action: { type: 'abort', ref: null, value: null, description: 'give up' }, claim: 'stopped' },
+      {
+        reasoning: 'stop',
+        action: { type: 'abort', ref: null, value: null, description: 'give up' },
+        claim: 'stopped',
+      },
     ]);
     const planSpy = vi.spyOn(planner, 'plan');
 
@@ -393,7 +431,15 @@ describe('hard constraints run before the approval gate', () => {
       providedData: { email: 'ada@example.test' },
       observations: [
         fakeObservation({
-          elements: [fakeElement({ ref: 'e1', role: 'textbox', tag: 'input', fieldType: 'email', fieldName: 'email' })],
+          elements: [
+            fakeElement({
+              ref: 'e1',
+              role: 'textbox',
+              tag: 'input',
+              fieldType: 'email',
+              fieldName: 'email',
+            }),
+          ],
         }),
       ],
     });
@@ -439,7 +485,11 @@ describe('verifier failure is not silently an AGREE', () => {
     const h = harness({
       planner: new SequencePlanner([
         click('Tap Continue', 'the next page'),
-        { reasoning: 'done', action: { type: 'complete', ref: null, value: null, description: 'done' }, claim: 'finished' },
+        {
+          reasoning: 'done',
+          action: { type: 'complete', ref: null, value: null, description: 'done' },
+          claim: 'finished',
+        },
       ]),
       verifier,
       autonomy: 'full',
@@ -449,7 +499,9 @@ describe('verifier failure is not silently an AGREE', () => {
 
     const verified = h.emitted.find((e) => e.type === 'step.verified');
     expect((verified?.payload as { verdict: string }).verdict).toBe('skipped');
-    expect((verified?.payload as { reason: string }).reason).toContain('could not be independently checked');
+    expect((verified?.payload as { reason: string }).reason).toContain(
+      'could not be independently checked',
+    );
     expect(h.emitted.some((e) => e.type === 'divergence.detected')).toBe(false);
   });
 });

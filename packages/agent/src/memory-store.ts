@@ -116,9 +116,8 @@ export class MemoryRunStore implements RunStore {
 
   async getPendingApproval(runId: string): Promise<Approval | null> {
     return (
-      this.approvals.find(
-        (approval) => approval.runId === runId && approval.resolvedAt === null,
-      ) ?? null
+      this.approvals.find((approval) => approval.runId === runId && approval.resolvedAt === null) ??
+      null
     );
   }
 

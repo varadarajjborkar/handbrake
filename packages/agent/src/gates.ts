@@ -11,7 +11,8 @@ import type { ApprovalGate, ApprovalRequest, ApprovalResolution } from '@handbra
 /** Terminal prompt. Used by `pnpm demo` so the pause is something you feel. */
 export class TerminalApprovalGate implements ApprovalGate {
   async request(request: ApprovalRequest): Promise<ApprovalResolution> {
-    const rules = request.matches.map((m) => `${m.ruleId} (${m.severity})`).join(', ') || 'strict mode';
+    const rules =
+      request.matches.map((m) => `${m.ruleId} (${m.severity})`).join(', ') || 'strict mode';
 
     stdout.write('\n');
     stdout.write('  ┌────────────────────────────────────────────────────────────\n');
@@ -28,7 +29,9 @@ export class TerminalApprovalGate implements ApprovalGate {
     const rl = createInterface({ input: stdin, output: stdout });
     try {
       for (;;) {
-        const answer = (await rl.question('  [a]pprove / [r]eject / [m]end > ')).trim().toLowerCase();
+        const answer = (await rl.question('  [a]pprove / [r]eject / [m]end > '))
+          .trim()
+          .toLowerCase();
         if (answer === 'a' || answer === 'approve') {
           return { decision: 'approved', amendment: null, resolvedBy: 'cli' };
         }

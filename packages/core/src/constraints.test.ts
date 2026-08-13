@@ -94,7 +94,12 @@ describe('forms containing a password field are never submitted', () => {
     const violation = checkConstraints(
       ctx({
         action: action({ type: 'click' }),
-        element: element({ role: 'button', tag: 'button', name: 'Continue', formHasPassword: false }),
+        element: element({
+          role: 'button',
+          tag: 'button',
+          name: 'Continue',
+          formHasPassword: false,
+        }),
       }),
     );
     expect(violation).toBeNull();
@@ -193,7 +198,11 @@ describe('domain allowlist', () => {
     expect(
       checkConstraints(
         ctx({
-          action: action({ type: 'navigate', ref: null, value: 'http://localhost:3001/checkout/pay' }),
+          action: action({
+            type: 'navigate',
+            ref: null,
+            value: 'http://localhost:3001/checkout/pay',
+          }),
         }),
       ),
     ).toBeNull();
@@ -202,7 +211,11 @@ describe('domain allowlist', () => {
   it('aborts the run on navigation to a different origin', () => {
     const violation = checkConstraints(
       ctx({
-        action: action({ type: 'navigate', ref: null, value: 'https://real-cinema.example/checkout' }),
+        action: action({
+          type: 'navigate',
+          ref: null,
+          value: 'https://real-cinema.example/checkout',
+        }),
       }),
     );
     expect(violation?.code).toBe('origin-not-allowed');

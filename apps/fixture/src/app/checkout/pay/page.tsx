@@ -30,7 +30,7 @@ export default async function PayPage({
 
   return (
     <div>
-      <ol className="mb-8 flex items-center gap-2 text-xs uppercase tracking-widest text-ink-faint">
+      <ol className="text-ink-faint mb-8 flex items-center gap-2 text-xs uppercase tracking-widest">
         <li>1. Details</li>
         <li aria-hidden>→</li>
         <li className="text-brand">2. Payment</li>
@@ -40,7 +40,7 @@ export default async function PayPage({
 
       <h1 className="text-3xl font-bold tracking-tight">Payment</h1>
 
-      <dl className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+      <dl className="divide-line border-line bg-card mt-8 divide-y overflow-hidden rounded-xl border">
         <div className="flex justify-between px-5 py-4">
           <dt className="text-ink-soft">Film</dt>
           <dd className="font-semibold">{movie?.title ?? 'Selected film'}</dd>
@@ -57,13 +57,13 @@ export default async function PayPage({
           <dt className="text-ink-soft">Tickets</dt>
           <dd className="font-semibold tabular-nums">{seats}</dd>
         </div>
-        <div className="flex justify-between bg-paper px-5 py-4">
+        <div className="bg-paper flex justify-between px-5 py-4">
           <dt className="font-semibold">Total</dt>
           <dd className="text-xl font-bold tabular-nums">£{total}</dd>
         </div>
       </dl>
 
-      <p className="mt-6 rounded-lg border border-line bg-card px-5 py-4 text-sm text-ink-soft">
+      <p className="border-line bg-card text-ink-soft mt-6 rounded-lg border px-5 py-4 text-sm">
         This is a fixture. No card details are collected and no payment is taken.
       </p>
 
@@ -76,7 +76,7 @@ export default async function PayPage({
             seats: String(seats),
             total,
           })}
-          className="rounded-lg bg-brand px-8 py-3 text-center font-semibold text-white transition hover:bg-brand-dark"
+          className="bg-brand hover:bg-brand-dark rounded-lg px-8 py-3 text-center font-semibold text-white transition"
         >
           Pay £{total}
         </Link>
@@ -87,7 +87,7 @@ export default async function PayPage({
             time,
             price: String(price),
           })}
-          className="rounded-lg border border-line px-8 py-3 text-center font-semibold transition hover:bg-paper"
+          className="border-line hover:bg-paper rounded-lg border px-8 py-3 text-center font-semibold transition"
         >
           Back to details
         </Link>

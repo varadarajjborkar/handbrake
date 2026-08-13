@@ -33,11 +33,11 @@ export function ContactForm({ payHref }: { payHref: string }) {
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="mt-2 w-full rounded-lg border border-line bg-card px-4 py-3 outline-none focus:border-brand"
+          className="border-line bg-card focus:border-brand mt-2 w-full rounded-lg border px-4 py-3 outline-none"
           placeholder="you@example.com"
         />
         {touched && !emailValid && (
-          <p className="mt-1 text-sm text-brand">Enter a valid email address.</p>
+          <p className="text-brand mt-1 text-sm">Enter a valid email address.</p>
         )}
       </div>
 
@@ -52,15 +52,17 @@ export function ContactForm({ payHref }: { payHref: string }) {
           autoComplete="tel"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
-          className="mt-2 w-full rounded-lg border border-line bg-card px-4 py-3 outline-none focus:border-brand"
+          className="border-line bg-card focus:border-brand mt-2 w-full rounded-lg border px-4 py-3 outline-none"
           placeholder="07700 900000"
         />
-        {touched && !phoneValid && <p className="mt-1 text-sm text-brand">Enter a mobile number.</p>}
+        {touched && !phoneValid && (
+          <p className="text-brand mt-1 text-sm">Enter a mobile number.</p>
+        )}
       </div>
 
       <button
         type="submit"
-        className="w-full rounded-lg bg-brand px-6 py-3 font-semibold text-white transition hover:bg-brand-dark sm:w-auto"
+        className="bg-brand hover:bg-brand-dark w-full rounded-lg px-6 py-3 font-semibold text-white transition sm:w-auto"
       >
         Continue to payment
       </button>

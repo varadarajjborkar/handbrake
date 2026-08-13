@@ -102,7 +102,11 @@ export class Executor {
         if (landed) {
           span.setAttribute('handbrake.violation', landed.code);
           span.setStatus({ code: SpanStatusCode.ERROR, message: landed.code });
-          return { status: 'refused', violation: landed, durationMs: Date.now() - started } as const;
+          return {
+            status: 'refused',
+            violation: landed,
+            durationMs: Date.now() - started,
+          } as const;
         }
 
         span.setStatus({ code: SpanStatusCode.OK });
@@ -162,7 +166,10 @@ export class Executor {
       }
 
       case 'navigate': {
-        await this.page.goto(action.value ?? '', { timeout: 30_000, waitUntil: 'domcontentloaded' });
+        await this.page.goto(action.value ?? '', {
+          timeout: 30_000,
+          waitUntil: 'domcontentloaded',
+        });
         return null;
       }
 

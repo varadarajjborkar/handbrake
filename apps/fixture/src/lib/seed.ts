@@ -63,7 +63,11 @@ export function readScenario(params: RawParams): ScenarioParams {
 }
 
 /** Carry scenario params across every navigation, so a run stays reproducible. */
-export function withScenario(path: string, scenario: ScenarioParams, extra: RawParams = {}): string {
+export function withScenario(
+  path: string,
+  scenario: ScenarioParams,
+  extra: RawParams = {},
+): string {
   const url = new URL(path, 'http://placeholder.invalid');
   if (scenario.seed) url.searchParams.set('seed', scenario.seed);
   if (scenario.slowMs > 0) url.searchParams.set('slow', String(scenario.slowMs));

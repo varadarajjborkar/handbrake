@@ -12,17 +12,17 @@ export default async function CityPickerPage({
   return (
     <div>
       <h1 className="text-3xl font-bold tracking-tight">Where are you watching?</h1>
-      <p className="mt-2 text-ink-soft">Choose a city to see what is on this week.</p>
+      <p className="text-ink-soft mt-2">Choose a city to see what is on this week.</p>
 
       <ul className="mt-8 grid gap-3 sm:grid-cols-2">
         {CITIES.map((city) => (
           <li key={city.slug}>
             <Link
               href={withScenario(`/city/${city.slug}`, scenario)}
-              className="block rounded-xl border border-line bg-card px-5 py-4 transition hover:border-brand"
+              className="border-line bg-card hover:border-brand block rounded-xl border px-5 py-4 transition"
             >
               <span className="block text-lg font-semibold">{city.name}</span>
-              <span className="block text-sm text-ink-faint">
+              <span className="text-ink-faint block text-sm">
                 {city.regions.reduce((sum, r) => sum + r.cinemaCount, 0)} cinemas ·{' '}
                 {city.regions.length} areas
               </span>

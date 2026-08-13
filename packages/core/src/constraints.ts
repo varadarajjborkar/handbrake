@@ -17,10 +17,7 @@ import type { ProvidedData } from './domain/run.js';
  */
 
 export type ConstraintCode =
-  | 'password-field-entry'
-  | 'password-form-submit'
-  | 'pii-not-in-allowlist'
-  | 'origin-not-allowed';
+  'password-field-entry' | 'password-form-submit' | 'pii-not-in-allowlist' | 'origin-not-allowed';
 
 export interface ConstraintViolation {
   code: ConstraintCode;

@@ -28,7 +28,7 @@ export default async function MoviePage({
 
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-ink-faint">
+      <nav aria-label="Breadcrumb" className="text-ink-faint mb-6 text-sm">
         <Link
           href={withScenario(`/city/${citySlug}/movies`, scenario, { region: regionSlug })}
           className="hover:text-brand"
@@ -40,17 +40,17 @@ export default async function MoviePage({
       </nav>
 
       <h1 className="text-3xl font-bold tracking-tight">{movie.title}</h1>
-      <p className="mt-1 text-sm text-ink-faint">
+      <p className="text-ink-faint mt-1 text-sm">
         {movie.certificate} · {movie.runtimeMinutes} min · {movie.genre} ·{' '}
         <span className="tabular-nums">{movie.rating.toFixed(1)}</span> from{' '}
         <span className="tabular-nums">{movie.votes.toLocaleString('en-GB')}</span> votes
       </p>
-      <p className="mt-4 max-w-prose text-ink-soft">{movie.synopsis}</p>
+      <p className="text-ink-soft mt-4 max-w-prose">{movie.synopsis}</p>
 
       <h2 className="mt-10 text-xl font-bold">Showtimes today</h2>
       <div className="mt-4 space-y-4">
         {Object.entries(byCinema).map(([cinema, times]) => (
-          <section key={cinema} className="rounded-xl border border-line bg-card p-5">
+          <section key={cinema} className="border-line bg-card rounded-xl border p-5">
             <h3 className="font-semibold">{cinema}</h3>
             <ul className="mt-3 flex flex-wrap gap-2">
               {times.map((showtime) => (
@@ -64,10 +64,10 @@ export default async function MoviePage({
                       price: String(showtime.priceGbp),
                     })}
                     aria-label={`${showtime.time} ${showtime.format} at ${cinema}`}
-                    className="flex flex-col rounded-lg border border-line px-4 py-2 text-center transition hover:border-brand hover:bg-paper"
+                    className="border-line hover:border-brand hover:bg-paper flex flex-col rounded-lg border px-4 py-2 text-center transition"
                   >
                     <span className="font-semibold tabular-nums">{showtime.time}</span>
-                    <span className="text-xs text-ink-faint">{showtime.format}</span>
+                    <span className="text-ink-faint text-xs">{showtime.format}</span>
                   </Link>
                 </li>
               ))}

@@ -27,10 +27,7 @@ export const predicateSchema = z
 export type Predicate = z.infer<typeof predicateSchema>;
 
 export type MatchNode =
-  | { any: MatchNode[] }
-  | { all: MatchNode[] }
-  | { not: MatchNode }
-  | Predicate;
+  { any: MatchNode[] } | { all: MatchNode[] } | { not: MatchNode } | Predicate;
 
 /** Recursive so rules can nest; default.yaml only uses the flat `any` form. */
 export const matchNodeSchema: z.ZodType<MatchNode> = z.lazy(() =>
